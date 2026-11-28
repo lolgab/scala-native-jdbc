@@ -9,6 +9,8 @@ ThisBuild / homepage := Some(url("https://github.com/lolgab/scala-native-jdbc"))
 ThisBuild / licenses := List(
   "Apache-2.0" -> url("http://www.apache.org/licenses/LICENSE-2.0")
 )
+ThisBuild / startYear := Some(2025)
+ThisBuild / organizationName := "Lorenzo Gabriele"
 ThisBuild / developers := List(
   Developer(
     "lolgab",
@@ -35,6 +37,8 @@ lazy val `scala-native-jdbc-sqlite` = project
   .settings(
     name := "scala-native-jdbc-sqlite",
     libraryDependencies += "com.github.lolgab" % "scala-native-sqlite-amalgamation" % "3.54.0",
+    // Generated bindings
+    Compile / headerSources / excludeFilter := HiddenFileFilter || "generated.scala",
     Test / test := TestResult.Empty
   )
   .enablePlugins(ScalaNativePlugin)
@@ -61,6 +65,8 @@ lazy val `scala-native-jdbc-duckdb` = project
       }
       Seq(targetDir / "duckdb.h")
     }.taskValue,
+    // Generated bindings
+    Compile / headerSources / excludeFilter := HiddenFileFilter || "duckdb.scala",
     Test / test := TestResult.Empty
   )
   .enablePlugins(ScalaNativePlugin)
