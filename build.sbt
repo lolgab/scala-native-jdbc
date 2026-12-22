@@ -93,6 +93,9 @@ lazy val `scala-native-jdbc-sqlite-tests` =
       scalaVersions = scalaVersions,
       axisValues = Seq.empty,
       configure = _.dependsOn(`scala-native-jdbc-sqlite`).settings(
+        // Tests of driver internals, which the JVM reference does not have.
+        Test / unmanagedSourceDirectories +=
+          (ThisBuild / baseDirectory).value / "scala-native-jdbc-sqlite-tests" / "src" / "test" / "scala-native",
         nativeConfig ~= { c =>
           c.withServiceProviders(
             Map(

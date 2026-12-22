@@ -174,6 +174,19 @@ class SQLiteConnection(filename: String) extends Connection {
   private[sqlite] def unregisterHandleOwner(owner: AutoCloseable): Unit =
     openHandleOwners.remove(owner)
 
+  /** How many statement handles SQLite has open on this connection. For tests.
+    */
+  private[sqlite] def openStatementCount(): Int = {
+    checkClosed()
+    var count = 0
+    var stmt = sqlite3_next_stmt(db, null)
+    while (stmt != null) {
+      count += 1
+      stmt = sqlite3_next_stmt(db, stmt)
+    }
+    count
+  }
+
   locally {
     Zone {
       val dbPtr = alloc[Ptr[sqlite3]]()
