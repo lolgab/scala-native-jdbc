@@ -60,14 +60,10 @@ object SQLiteOps {
     }
   }
 
-  /** The column as text, decoded from exactly `sqlite3_column_bytes` bytes of
-    * UTF-8, so a NUL inside the value does not end it.
-    */
   def getString(stmt: Ptr[sqlite3_stmt], col: Int): String = {
     if (sqlite3_column_type(stmt, col) == SQLITE_NULL) null
     else {
-      // sqlite3_column_text first, then sqlite3_column_bytes: the order SQLite
-      // documents, so that the length is that of the UTF-8 text.
+      // column_text before column_bytes, as SQLite documents.
       val text = sqlite3_column_text(stmt, col).asInstanceOf[Ptr[Byte]]
       val length = sqlite3_column_bytes(stmt, col)
       if (text == null && length > 0)
@@ -104,9 +100,6 @@ object SQLiteOps {
     }
   }
 
-  /** Binds `value` as UTF-8 text of explicit length, so that a NUL inside it is
-    * kept. SQLITE_TRANSIENT makes SQLite copy the bytes before returning.
-    */
   def bindString(
       db: Ptr[sqlite3],
       stmt: Ptr[sqlite3_stmt],
@@ -116,8 +109,7 @@ object SQLiteOps {
     if (value == null) checkResult(db, sqlite3_bind_null(stmt, idx))
     else {
       val bytes = Utf8.encode(value)
-      // A zero-length value still needs a pointer that is not NULL, or SQLite
-      // binds NULL instead of the empty string.
+      // A NULL pointer would bind NULL.
       val ptr = if (bytes.length == 0) emptyCString else bytes.at(0)
       checkResult(
         db,
@@ -154,9 +146,6 @@ object SQLiteOps {
     checkResult(db, sqlite3_bind_double(stmt, idx, value))
   }
 
-  /** Binds straight from the array: SQLITE_TRANSIENT makes SQLite copy it
-    * before returning, so the array may change afterwards.
-    */
   def bindBytes(
       db: Ptr[sqlite3],
       stmt: Ptr[sqlite3_stmt],
@@ -165,8 +154,7 @@ object SQLiteOps {
   ): Unit = {
     val result =
       if (value == null) sqlite3_bind_null(stmt, idx)
-      // A NULL pointer would bind NULL, and an empty array has no element to
-      // point at.
+      // An empty array has no element to point at.
       else if (value.length == 0) sqlite3_bind_zeroblob(stmt, idx, 0)
       else
         sqlite3_bind_blob(

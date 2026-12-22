@@ -19,9 +19,7 @@ package bench
 import java.sql.*
 import scala.Array
 
-/** Usage: `run [benchmark...]`, with the benchmarks among reuse, prepare,
-  * setString and getString; all of them by default.
-  */
+// Args: benchmarks to run (reuse, prepare, setString, getString); default all.
 object Main {
   val Rows = 1000000
   val Executions = 100000
@@ -73,7 +71,6 @@ object Main {
     }
   }
 
-  /** SELECT id FROM t WHERE id = ?, one prepared statement for all. */
   def reuse(c: Connection, ids: Array[Int]): Long = {
     val p = c.prepareStatement("SELECT id FROM t WHERE id = ?")
     var sum = 0L
@@ -89,7 +86,6 @@ object Main {
     sum
   }
 
-  /** The same, preparing a new statement for every execution. */
   def prepareEachTime(c: Connection, ids: Array[Int]): Long = {
     var sum = 0L
     var i = 0
@@ -105,7 +101,6 @@ object Main {
     sum
   }
 
-  /** INSERT of a non-ASCII string, one prepared statement for all. */
   def setStrings(c: Connection, strings: Array[String]): Long = {
     c.createStatement().executeUpdate("DELETE FROM s")
     c.setAutoCommit(false)
@@ -123,7 +118,6 @@ object Main {
     n
   }
 
-  /** Reads back the strings that setString wrote. */
   def getStrings(c: Connection): Long = {
     val s = c.createStatement()
     val count = s.executeQuery("SELECT count(*) FROM s")

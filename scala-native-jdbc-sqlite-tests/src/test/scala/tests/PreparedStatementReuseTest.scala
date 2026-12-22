@@ -18,9 +18,6 @@ package tests
 
 import java.sql.*
 
-/** Closing a ResultSet releases the cursor, not the statement: a
-  * PreparedStatement stays usable until Statement.close().
-  */
 class PreparedStatementReuseTest extends munit.FunSuite {
 
   private def withConnection[A](f: Connection => A): A = {
@@ -33,16 +30,15 @@ class PreparedStatementReuseTest extends munit.FunSuite {
     withConnection { c =>
       val s = c.createStatement()
       s.executeUpdate("CREATE TABLE t (x INTEGER)")
-      s.executeUpdate(
-        s"WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < $n) INSERT INTO t SELECT x FROM c"
-      )
+      if (n > 0)
+        s.executeUpdate(
+          s"WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < $n) INSERT INTO t SELECT x FROM c"
+        )
       s.close()
       f(c)
     }
 
-  /** xerial, the JVM reference, leaves some result sets and statements open
-    * where JDBC closes them; these checks only hold for this driver.
-    */
+  // xerial leaves some of these open, though JDBC closes them.
   private def strict(c: Connection): Boolean =
     c.getClass.getName.startsWith("com.github.lolgab.")
 
@@ -88,7 +84,7 @@ class PreparedStatementReuseTest extends munit.FunSuite {
       p.setInt(1, 2)
       val second = p.executeQuery()
       assertEquals(readAll(second), List(2, 3))
-      // xerial hands out the same ResultSet object again; this driver a new one.
+      // xerial returns the same ResultSet object.
       if (first ne second) {
         assert(first.isClosed())
         intercept[SQLException](first.next())
@@ -143,17 +139,15 @@ class PreparedStatementReuseTest extends munit.FunSuite {
       p.setInt(1, 2)
       val rs = p.executeQuery()
       assert(rs.next())
-      // A statement that returns rows is not an update: JDBC wants SQLException.
       intercept[SQLException](p.executeUpdate())
       if (strict(c)) assert(rs.isClosed())
-      // The statement and its bindings are still usable.
       assertEquals(readAll(p.executeQuery()), List(2, 3))
       p.close()
     }
   }
 
   test("a failed PreparedStatement.executeUpdate leaves the statement usable") {
-    withNumbers(0) { c =>
+    withNumbers(1) { c =>
       c.createStatement().executeUpdate("CREATE UNIQUE INDEX tx ON t (x)")
       val p = c.prepareStatement("INSERT INTO t VALUES (?)")
       p.setInt(1, 1)
@@ -190,8 +184,8 @@ class PreparedStatementReuseTest extends munit.FunSuite {
       val q = c.prepareStatement("SELECT count(*), sum(x) FROM t")
       val rs = q.executeQuery()
       assert(rs.next())
-      assertEquals(rs.getInt(1), 101) // withNumbers(0) inserts the row 1
-      assertEquals(rs.getInt(2), 5051)
+      assertEquals(rs.getInt(1), 100)
+      assertEquals(rs.getInt(2), 5050)
       q.close()
     }
   }
@@ -208,7 +202,7 @@ class PreparedStatementReuseTest extends munit.FunSuite {
       intercept[SQLException](p.executeQuery())
       intercept[SQLException](p.executeUpdate())
       intercept[SQLException](p.setInt(1, 2))
-      p.close() // closing again is a no-op
+      p.close()
     }
   }
 
@@ -277,7 +271,6 @@ class PreparedStatementReuseTest extends munit.FunSuite {
     intercept[SQLException](s.executeQuery("SELECT 1"))
     intercept[SQLException](prs.next())
     intercept[SQLException](srs.next())
-    // Closing after the connection is a no-op, not a double finalize.
     for (st <- List(p, updateOnly, s, unused)) st.close()
     prs.close()
     srs.close()
@@ -290,8 +283,7 @@ class PreparedStatementReuseTest extends munit.FunSuite {
     val c1 = DriverManager.getConnection(url)
     c1.createStatement().executeUpdate("CREATE TABLE t (x)")
     c1.createStatement().executeUpdate("INSERT INTO t VALUES (1), (2), (3)")
-    // Result sets left half-way hold a read lock on the file until their
-    // handle is reset or finalized.
+    // Half-read result sets hold a read lock on the file.
     val p = c1.prepareStatement("SELECT x FROM t")
     assert(p.executeQuery().next())
     assert(c1.createStatement().executeQuery("SELECT x FROM t").next())

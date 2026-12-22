@@ -131,7 +131,6 @@ class SQLiteStatement(
     val stmt = Zone {
       SQLiteOps.createStatementHandle(db, sql)
     }
-    // The result set owns this handle: it finalizes it on close.
     currentResultSet = SQLiteResultSet(this, db, stmt, ownsHandle = true)
 
     currentResultSet
@@ -235,7 +234,6 @@ class SQLiteStatement(
     throw SQLException("Cancel not supported")
   }
 
-  /** Closing the connection closes its statements. */
   override def isClosed(): Boolean = closed || connection.isClosed()
 
   private[sqlite] def sqliteConnection: SQLiteConnection = connection

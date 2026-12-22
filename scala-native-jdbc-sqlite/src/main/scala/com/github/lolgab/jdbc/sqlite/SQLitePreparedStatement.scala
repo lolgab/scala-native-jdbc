@@ -36,9 +36,6 @@ class SQLitePreparedStatement(
 ) extends SQLiteStatement(connection, db)
     with PreparedStatement {
 
-  /** Owned by this statement, finalized by close() only. Its result sets reset
-    * it, which keeps the bindings.
-    */
   private val stmt: Ptr[sqlite3_stmt] = {
     Zone {
       SQLiteOps.createStatementHandle(db, sql)
@@ -163,7 +160,6 @@ class SQLitePreparedStatement(
 
   def executeQuery(): ResultSet = {
     checkClosed()
-    // Marks the previous result set closed and resets the handle.
     closeCurrentResultSet()
     sqlite3_reset(stmt)
 
@@ -245,9 +241,7 @@ class SQLitePreparedStatement(
     }
   }
 
-  /** SQLite binds only to a statement that is not running: a result set still
-    * being read is closed first.
-    */
+  // SQLite cannot bind to a running statement.
   private def beforeBind(): Unit = {
     checkClosed()
     if (sqlite3_stmt_busy(stmt) != 0) {

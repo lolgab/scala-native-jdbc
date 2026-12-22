@@ -115,8 +115,7 @@ class StringsAndBytesTest extends munit.FunSuite {
         .createStatement()
         .executeQuery("SELECT CAST(x'61ff62' AS TEXT)")
       assert(rs.next())
-      // How many U+FFFD a longer malformed sequence gives differs between
-      // decoders, xerial's included; a lone 0xFF is one everywhere.
+      // Longer malformed sequences give a different U+FFFD count per decoder.
       assertEquals(rs.getString(1), "a\uFFFDb")
     }
   }

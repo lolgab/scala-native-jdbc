@@ -93,7 +93,7 @@ lazy val `scala-native-jdbc-sqlite-tests` =
       scalaVersions = scalaVersions,
       axisValues = Seq.empty,
       configure = _.dependsOn(`scala-native-jdbc-sqlite`).settings(
-        // Tests of driver internals, which the JVM reference does not have.
+        // Native-only: these use driver internals.
         Test / unmanagedSourceDirectories +=
           (ThisBuild / baseDirectory).value / "scala-native-jdbc-sqlite-tests" / "src" / "test" / "scala-native",
         nativeConfig ~= { c =>
@@ -142,8 +142,6 @@ lazy val `scala-native-jdbc-duckdb-tests` = projectMatrix
     )
   )
 
-// Benchmarks: `sbt "scala-native-jdbc-sqlite-bench/run"`, or pass the names of
-// the benchmarks to run (see bench.Main).
 lazy val `scala-native-jdbc-sqlite-bench` = project
   .in(file("scala-native-jdbc-sqlite-bench"))
   .settings(

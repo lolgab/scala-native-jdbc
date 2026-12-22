@@ -18,17 +18,12 @@ package com.github.lolgab.jdbc.sqlite.internal
 
 import scala.scalanative.unsafe.*
 
-/** UTF-8 by hand: the charset encoder and decoder are several times slower on
-  * Scala Native, and strings go through here for every bind and every read.
-  */
+// The charset codecs are several times slower on Scala Native.
 private[sqlite] object Utf8 {
 
-  /** `s` as UTF-8. An unpaired surrogate becomes '?', as with
-    * `s.getBytes(UTF_8)`.
-    */
+  // Unpaired surrogates become '?', as with getBytes(UTF_8).
   def encode(s: String): Array[Byte] = {
     val n = s.length
-    // First pass: the exact length, so that the array is allocated once.
     var length = 0
     var ascii = true
     var i = 0
@@ -94,16 +89,12 @@ private[sqlite] object Utf8 {
     out
   }
 
-  /** The `length` bytes at `p`, decoded as UTF-8. A byte that does not start a
-    * well-formed sequence becomes U+FFFD.
-    */
+  // Malformed bytes become U+FFFD.
   def decode(p: Ptr[Byte], length: Int): String = {
     if (length == 0) return ""
-    // Never more chars than bytes: 1 byte gives 1 char, 4 bytes give 2.
     val out = new Array[Char](length)
     var i = 0
     var j = 0
-    // ASCII prefix.
     while (i < length && p(i) >= 0) {
       out(i) = p(i).toChar
       i += 1

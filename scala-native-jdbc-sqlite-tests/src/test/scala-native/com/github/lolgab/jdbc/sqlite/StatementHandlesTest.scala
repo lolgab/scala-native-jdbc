@@ -18,9 +18,6 @@ package com.github.lolgab.jdbc.sqlite
 
 import java.sql.*
 
-/** Counts the sqlite3_stmt handles SQLite holds, to check that each one is
-  * finalized exactly when its owner is closed.
-  */
 class StatementHandlesTest extends munit.FunSuite {
 
   private def withConnection[A](f: SQLiteConnection => A): A = {

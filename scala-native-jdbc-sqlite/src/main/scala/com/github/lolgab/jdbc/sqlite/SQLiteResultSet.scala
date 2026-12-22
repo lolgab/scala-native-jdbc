@@ -29,11 +29,8 @@ import java.io.Reader
 import java.net.URL
 
 /** @param ownsHandle
-  *   whether closing this result set finalizes `stmt`. True for
-  *   `Statement.executeQuery(sql)`, whose handle serves this result set only.
-  *   False for `PreparedStatement.executeQuery()`: the statement owns the
-  *   handle and finalizes it on its own close, and this result set only resets
-  *   it, keeping the bindings.
+  *   finalize `stmt` on close. False for a PreparedStatement's result sets: the
+  *   statement owns the handle, and they only reset it.
   */
 class SQLiteResultSet(
     statement: SQLiteStatement,
@@ -519,7 +516,7 @@ class SQLiteResultSet(
       case SQLITE_DONE =>
         _isBeforeFirst = false
         _isAfterLast = true
-        // Releases the read lock now rather than at close().
+        // Release the read lock now.
         sqlite3_reset(stmt)
         false
       case _ =>
