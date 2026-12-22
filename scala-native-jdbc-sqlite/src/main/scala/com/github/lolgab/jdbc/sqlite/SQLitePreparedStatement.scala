@@ -36,12 +36,15 @@ class SQLitePreparedStatement(
 ) extends SQLiteStatement(connection, db)
     with PreparedStatement {
 
+  /** Owned by this statement, finalized by close() only. Its result sets reset
+    * it, which keeps the bindings.
+    */
   private val stmt: Ptr[sqlite3_stmt] = {
     Zone {
       SQLiteOps.createStatementHandle(db, sql)
     }
   }
-  private var currentResultSet: SQLiteResultSet = null
+  connection.registerHandleOwner(this)
 
   def getParameterMetaData(): ParameterMetaData = ???
 
@@ -160,19 +163,26 @@ class SQLitePreparedStatement(
 
   def executeQuery(): ResultSet = {
     checkClosed()
+    // Marks the previous result set closed and resets the handle.
     closeCurrentResultSet()
+    sqlite3_reset(stmt)
 
-    currentResultSet = SQLiteResultSet(this, db, stmt)
+    currentResultSet = SQLiteResultSet(this, db, stmt, ownsHandle = false)
     currentResultSet
   }
 
   def executeUpdate(): Int = {
     checkClosed()
     closeCurrentResultSet()
+    sqlite3_reset(stmt)
 
     val result = sqlite3_step(stmt)
     if (result != SQLITE_DONE) {
-      throw SQLiteOps.sqliteException(db, "Failed to execute update")
+      val e =
+        if (result == SQLITE_ROW) SQLException("Query returns results")
+        else SQLiteOps.sqliteException(db, "Failed to execute update")
+      sqlite3_reset(stmt)
+      throw e
     }
 
     sqlite3_reset(stmt)
@@ -182,39 +192,37 @@ class SQLitePreparedStatement(
   }
 
   def setString(parameterIndex: Int, x: String): Unit = {
-    checkClosed()
-    Zone {
-      SQLiteOps.bindString(db, stmt, parameterIndex, x)
-    }
+    beforeBind()
+    SQLiteOps.bindString(db, stmt, parameterIndex, x)
   }
 
   def setInt(parameterIndex: Int, x: Int): Unit = {
-    checkClosed()
+    beforeBind()
     SQLiteOps.bindInt(db, stmt, parameterIndex, x)
   }
 
   def setLong(parameterIndex: Int, x: Long): Unit = {
-    checkClosed()
+    beforeBind()
     SQLiteOps.bindLong(db, stmt, parameterIndex, x)
   }
 
   def setDouble(parameterIndex: Int, x: Double): Unit = {
-    checkClosed()
+    beforeBind()
     SQLiteOps.bindDouble(db, stmt, parameterIndex, x)
   }
 
   def setFloat(parameterIndex: Int, x: Float): Unit = {
-    checkClosed()
+    beforeBind()
     SQLiteOps.bindDouble(db, stmt, parameterIndex, x.toDouble)
   }
 
   def setBoolean(parameterIndex: Int, x: Boolean): Unit = {
-    checkClosed()
+    beforeBind()
     SQLiteOps.bindInt(db, stmt, parameterIndex, if (x) 1 else 0)
   }
 
   def setNull(parameterIndex: Int, sqlType: Int): Unit = {
-    checkClosed()
+    beforeBind()
     val result = sqlite3_bind_null(stmt, parameterIndex)
     if (result != SQLITE_OK) {
       throw SQLiteOps.sqliteException(
@@ -225,31 +233,34 @@ class SQLitePreparedStatement(
   }
 
   def setBytes(parameterIndex: Int, x: scala.Array[Byte]): Unit = {
-    checkClosed()
-    Zone {
-      SQLiteOps.bindBytes(db, stmt, parameterIndex, x)
-    }
+    beforeBind()
+    SQLiteOps.bindBytes(db, stmt, parameterIndex, x)
   }
 
   def clearParameters(): Unit = {
-    checkClosed()
+    beforeBind()
     val result = sqlite3_clear_bindings(stmt)
     if (result != SQLITE_OK) {
       throw SQLiteOps.sqliteException(db, "Failed to clear parameters")
     }
   }
 
-  override def close(): Unit = {
-    if (!isClosed()) {
+  /** SQLite binds only to a statement that is not running: a result set still
+    * being read is closed first.
+    */
+  private def beforeBind(): Unit = {
+    checkClosed()
+    if (sqlite3_stmt_busy(stmt) != 0) {
       closeCurrentResultSet()
-      super.close()
+      sqlite3_reset(stmt)
     }
   }
 
-  private def closeCurrentResultSet(): Unit = {
-    if (currentResultSet != null) {
-      currentResultSet.close()
-      currentResultSet = null
+  override def close(): Unit = {
+    if (!isClosed()) {
+      super.close()
+      sqlite3_finalize(stmt)
+      connection.unregisterHandleOwner(this)
     }
   }
 }

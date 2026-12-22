@@ -162,6 +162,18 @@ class SQLiteConnection(filename: String) extends Connection {
   private var closed = false
   private var autoCommit = true
 
+  /** What holds a statement handle of this connection: prepared statements, and
+    * result sets of plain statements. Closing the connection closes them, which
+    * finalizes the handles and marks the objects closed.
+    */
+  private val openHandleOwners = new ju.HashSet[AutoCloseable]()
+
+  private[sqlite] def registerHandleOwner(owner: AutoCloseable): Unit =
+    openHandleOwners.add(owner)
+
+  private[sqlite] def unregisterHandleOwner(owner: AutoCloseable): Unit =
+    openHandleOwners.remove(owner)
+
   locally {
     Zone {
       val dbPtr = alloc[Ptr[sqlite3]]()
@@ -218,6 +230,17 @@ class SQLiteConnection(filename: String) extends Connection {
         } catch {
           case _: SQLException => // Ignore
         }
+      }
+      val owners = new ju.ArrayList[AutoCloseable](openHandleOwners)
+      openHandleOwners.clear()
+      owners.forEach(_.close())
+      // Every handle has an owner closed above, so nothing should be left.
+      // Should one be, finalize it: sqlite3_close_v2 would otherwise keep the
+      // connection alive, file locks included, until it is finalized.
+      var stmt = sqlite3_next_stmt(db, null)
+      while (stmt != null) {
+        sqlite3_finalize(stmt)
+        stmt = sqlite3_next_stmt(db, null)
       }
       sqlite3_close_v2(db)
       closed = true

@@ -139,6 +139,27 @@ lazy val `scala-native-jdbc-duckdb-tests` = projectMatrix
     )
   )
 
+// Benchmarks: `sbt "scala-native-jdbc-sqlite-bench/run"`, or pass the names of
+// the benchmarks to run (see bench.Main).
+lazy val `scala-native-jdbc-sqlite-bench` = project
+  .in(file("scala-native-jdbc-sqlite-bench"))
+  .settings(
+    name := "scala-native-jdbc-sqlite-bench",
+    noPublishSettings,
+    nativeConfig ~= { c =>
+      c.withMode(scala.scalanative.build.Mode.releaseFast)
+        .withServiceProviders(
+          Map(
+            "java.sql.Driver" -> Seq(
+              "com.github.lolgab.jdbc.sqlite.SQLiteDriver"
+            )
+          )
+        )
+    }
+  )
+  .enablePlugins(ScalaNativePlugin)
+  .dependsOn(`scala-native-jdbc-sqlite`)
+
 lazy val root = project
   .in(file("."))
   .settings(

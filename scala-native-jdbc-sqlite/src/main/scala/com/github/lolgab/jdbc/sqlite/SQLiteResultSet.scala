@@ -28,11 +28,25 @@ import java.{util => ju}
 import java.io.Reader
 import java.net.URL
 
+/** @param ownsHandle
+  *   whether closing this result set finalizes `stmt`. True for
+  *   `Statement.executeQuery(sql)`, whose handle serves this result set only.
+  *   False for `PreparedStatement.executeQuery()`: the statement owns the
+  *   handle and finalizes it on its own close, and this result set only resets
+  *   it, keeping the bindings.
+  */
 class SQLiteResultSet(
     statement: SQLiteStatement,
     db: Ptr[sqlite3],
-    stmt: Ptr[sqlite3_stmt]
+    stmt: Ptr[sqlite3_stmt],
+    ownsHandle: Boolean
 ) extends SimpleResultSet {
+
+  def this(
+      statement: SQLiteStatement,
+      db: Ptr[sqlite3],
+      stmt: Ptr[sqlite3_stmt]
+  ) = this(statement, db, stmt, ownsHandle = true)
 
   override def deleteRow(): Unit = ???
 
@@ -202,8 +216,6 @@ class SQLiteResultSet(
   override def updateNull(columnIndex: Int): Unit = ???
 
   override def updateNull(columnLabel: String): Unit = ???
-
-  override def isClosed(): Boolean = ???
 
   override def getMetaData(): ResultSetMetaData = ???
 
@@ -492,6 +504,8 @@ class SQLiteResultSet(
   private var _isBeforeFirst = true
   private var _isAfterLast = false
 
+  if (ownsHandle) statement.sqliteConnection.registerHandleOwner(this)
+
   override def next(): Boolean = {
     checkClosed()
     if (isAfterLast) return false
@@ -505,6 +519,8 @@ class SQLiteResultSet(
       case SQLITE_DONE =>
         _isBeforeFirst = false
         _isAfterLast = true
+        // Releases the read lock now rather than at close().
+        sqlite3_reset(stmt)
         false
       case _ =>
         throw SQLiteOps.sqliteException(db, "Error while moving to next row")
@@ -513,10 +529,17 @@ class SQLiteResultSet(
 
   override def close(): Unit = {
     if (!_closed) {
-      sqlite3_finalize(stmt)
       _closed = true
+      if (ownsHandle) {
+        sqlite3_finalize(stmt)
+        statement.sqliteConnection.unregisterHandleOwner(this)
+      } else {
+        sqlite3_reset(stmt)
+      }
     }
   }
+
+  override def isClosed(): Boolean = _closed
 
   override def isBeforeFirst(): Boolean = {
     checkClosed()

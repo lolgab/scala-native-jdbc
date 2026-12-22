@@ -119,7 +119,7 @@ class SQLiteStatement(
 
   override def isWrapperFor(iface: Class[?]): Boolean = ???
 
-  private var currentResultSet: SQLiteResultSet = null
+  protected var currentResultSet: SQLiteResultSet = null
   private var closed = false
   private var maxRows = 0
   private var queryTimeout = 0
@@ -128,10 +128,11 @@ class SQLiteStatement(
     checkClosed()
     closeCurrentResultSet()
 
-    currentResultSet = Zone {
-      val stmt = SQLiteOps.createStatementHandle(db, sql)
-      SQLiteResultSet(this, db, stmt)
+    val stmt = Zone {
+      SQLiteOps.createStatementHandle(db, sql)
     }
+    // The result set owns this handle: it finalizes it on close.
+    currentResultSet = SQLiteResultSet(this, db, stmt, ownsHandle = true)
 
     currentResultSet
   }
@@ -193,8 +194,9 @@ class SQLiteStatement(
   }
 
   override def close(): Unit = {
-    if (!closed) {
+    if (!isClosed()) {
       closeCurrentResultSet()
+      clearGeneratedKeys()
       closed = true
     }
   }
@@ -233,15 +235,18 @@ class SQLiteStatement(
     throw SQLException("Cancel not supported")
   }
 
-  override def isClosed(): Boolean = closed
+  /** Closing the connection closes its statements. */
+  override def isClosed(): Boolean = closed || connection.isClosed()
+
+  private[sqlite] def sqliteConnection: SQLiteConnection = connection
 
   protected def checkClosed(): Unit = {
-    if (closed) {
+    if (isClosed()) {
       throw SQLException("Statement is closed")
     }
   }
 
-  private def closeCurrentResultSet(): Unit = {
+  protected def closeCurrentResultSet(): Unit = {
     if (currentResultSet != null) {
       currentResultSet.close()
       currentResultSet = null

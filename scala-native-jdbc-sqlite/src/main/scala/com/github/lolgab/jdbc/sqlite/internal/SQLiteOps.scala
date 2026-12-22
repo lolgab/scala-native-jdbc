@@ -18,6 +18,7 @@ package com.github.lolgab.jdbc.sqlite.internal
 
 import java.sql.SQLException
 
+import scala.scalanative.libc.string.memcpy
 import scala.scalanative.unsafe.*
 import scala.scalanative.unsigned.*
 
@@ -59,10 +60,20 @@ object SQLiteOps {
     }
   }
 
+  /** The column as text, decoded from exactly `sqlite3_column_bytes` bytes of
+    * UTF-8, so a NUL inside the value does not end it.
+    */
   def getString(stmt: Ptr[sqlite3_stmt], col: Int): String = {
-    val cstr = sqlite3_column_text(stmt, col)
-    if (cstr == null) null
-    else fromCString(cstr.asInstanceOf[CString])
+    if (sqlite3_column_type(stmt, col) == SQLITE_NULL) null
+    else {
+      // sqlite3_column_text first, then sqlite3_column_bytes: the order SQLite
+      // documents, so that the length is that of the UTF-8 text.
+      val text = sqlite3_column_text(stmt, col).asInstanceOf[Ptr[Byte]]
+      val length = sqlite3_column_bytes(stmt, col)
+      if (text == null && length > 0)
+        throw SQLException("Out of memory while reading a text column")
+      Utf8.decode(text, length)
+    }
   }
 
   def getInt(stmt: Ptr[sqlite3_stmt], col: Int): Int = {
@@ -78,31 +89,43 @@ object SQLiteOps {
   }
 
   def getBytes(stmt: Ptr[sqlite3_stmt], col: Int): scala.Array[Byte] = {
-    val blob = sqlite3_column_blob(stmt, col)
-    val size = sqlite3_column_bytes(stmt, col)
-    if (blob == null) null
+    if (sqlite3_column_type(stmt, col) == SQLITE_NULL) null
     else {
+      // A zero-length blob comes back as a NULL pointer.
+      val blob = sqlite3_column_blob(stmt, col)
+      val size = sqlite3_column_bytes(stmt, col)
       val arr = new scala.Array[Byte](size)
-      for (i <- 0 until size) {
-        arr(i) = !(blob + i)
+      if (size > 0) {
+        if (blob == null)
+          throw SQLException("Out of memory while reading a blob column")
+        memcpy(arr.at(0), blob, size.toCSize)
       }
       arr
     }
   }
 
+  /** Binds `value` as UTF-8 text of explicit length, so that a NUL inside it is
+    * kept. SQLITE_TRANSIENT makes SQLite copy the bytes before returning.
+    */
   def bindString(
       db: Ptr[sqlite3],
       stmt: Ptr[sqlite3_stmt],
       idx: Int,
       value: String
-  )(using
-      Zone
   ): Unit =
-    checkResult(
-      db,
-      if value == null then sqlite3_bind_null(stmt, idx)
-      else sqlite3_bind_text(stmt, idx, toCString(value), -1, SQLITE_TRANSIENT)
-    )
+    if (value == null) checkResult(db, sqlite3_bind_null(stmt, idx))
+    else {
+      val bytes = Utf8.encode(value)
+      // A zero-length value still needs a pointer that is not NULL, or SQLite
+      // binds NULL instead of the empty string.
+      val ptr = if (bytes.length == 0) emptyCString else bytes.at(0)
+      checkResult(
+        db,
+        sqlite3_bind_text(stmt, idx, ptr, bytes.length, SQLITE_TRANSIENT)
+      )
+    }
+
+  private val emptyCString: CString = c""
 
   def bindInt(
       db: Ptr[sqlite3],
@@ -131,26 +154,29 @@ object SQLiteOps {
     checkResult(db, sqlite3_bind_double(stmt, idx, value))
   }
 
+  /** Binds straight from the array: SQLITE_TRANSIENT makes SQLite copy it
+    * before returning, so the array may change afterwards.
+    */
   def bindBytes(
       db: Ptr[sqlite3],
       stmt: Ptr[sqlite3_stmt],
       idx: Int,
       value: scala.Array[Byte]
-  )(using
-      Zone
   ): Unit = {
-    if (value == null) {
-      checkResult(db, sqlite3_bind_null(stmt, idx))
-    } else {
-      val ptr = alloc[Byte](value.length)
-      for (i <- value.indices) {
-        !(ptr + i) = value(i)
-      }
-      checkResult(
-        db,
-        sqlite3_bind_blob(stmt, idx, ptr, value.length, SQLITE_TRANSIENT)
-      )
-    }
+    val result =
+      if (value == null) sqlite3_bind_null(stmt, idx)
+      // A NULL pointer would bind NULL, and an empty array has no element to
+      // point at.
+      else if (value.length == 0) sqlite3_bind_zeroblob(stmt, idx, 0)
+      else
+        sqlite3_bind_blob(
+          stmt,
+          idx,
+          value.at(0),
+          value.length,
+          SQLITE_TRANSIENT
+        )
+    checkResult(db, result)
   }
 
   private def checkResult(db: Ptr[sqlite3], result: Int): Unit = {
