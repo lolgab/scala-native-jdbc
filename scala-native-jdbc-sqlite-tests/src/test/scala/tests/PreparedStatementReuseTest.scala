@@ -300,4 +300,16 @@ class PreparedStatementReuseTest extends munit.FunSuite {
       file.delete()
     }
   }
+
+  test("a PreparedStatement refuses SQL strings") {
+    withConnection { c =>
+      val p = c.prepareStatement("SELECT 1")
+      intercept[SQLException](p.executeQuery("SELECT 2"))
+      intercept[SQLException](p.executeUpdate("CREATE TABLE u (x)"))
+      intercept[SQLException](p.execute("SELECT 2"))
+      val rs = p.executeQuery()
+      assert(rs.next())
+      assertEquals(rs.getInt(1), 1)
+    }
+  }
 }

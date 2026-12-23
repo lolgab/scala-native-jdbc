@@ -162,14 +162,14 @@ class SQLiteConnection(filename: String) extends Connection {
   private var closed = false
   private var autoCommit = true
 
-  // Prepared statements and plain-statement result sets.
-  private val openHandleOwners = new ju.HashSet[AutoCloseable]()
+  // Statements holding a handle.
+  private val openStatements = new ju.HashSet[SQLiteStatement]()
 
-  private[sqlite] def registerHandleOwner(owner: AutoCloseable): Unit =
-    openHandleOwners.add(owner)
+  private[sqlite] def registerStatement(s: SQLiteStatement): Unit =
+    openStatements.add(s)
 
-  private[sqlite] def unregisterHandleOwner(owner: AutoCloseable): Unit =
-    openHandleOwners.remove(owner)
+  private[sqlite] def unregisterStatement(s: SQLiteStatement): Unit =
+    openStatements.remove(s)
 
   // For tests.
   private[sqlite] def openStatementCount(): Int = {
@@ -240,9 +240,9 @@ class SQLiteConnection(filename: String) extends Connection {
           case _: SQLException => // Ignore
         }
       }
-      val owners = new ju.ArrayList[AutoCloseable](openHandleOwners)
-      openHandleOwners.clear()
-      owners.forEach(_.close())
+      val statements = new ju.ArrayList[SQLiteStatement](openStatements)
+      openStatements.clear()
+      statements.forEach(_.close())
       // Stray handles would keep the connection and its file locks alive.
       var stmt = sqlite3_next_stmt(db, null)
       while (stmt != null) {

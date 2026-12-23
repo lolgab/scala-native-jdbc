@@ -33,7 +33,7 @@ class StatementHandlesTest extends munit.FunSuite {
     } finally c.close()
   }
 
-  test("Statement.executeQuery frees its handle when its result set closes") {
+  test("a Statement keeps its query handle until it closes") {
     withConnection { c =>
       assertEquals(c.openStatementCount(), 0)
       val s = c.createStatement()
@@ -41,17 +41,19 @@ class StatementHandlesTest extends munit.FunSuite {
       assertEquals(c.openStatementCount(), 1)
       assert(rs.next())
       rs.close()
-      assertEquals(c.openStatementCount(), 0)
+      assertEquals(c.openStatementCount(), 1)
       s.close()
       assertEquals(c.openStatementCount(), 0)
     }
   }
 
-  test("Statement.executeQuery frees the previous result set's handle") {
+  test("Statement.executeQuery frees the previous query's handle") {
     withConnection { c =>
       val s = c.createStatement()
       for (_ <- 1 to 10) assert(s.executeQuery("SELECT x FROM t").next())
       assertEquals(c.openStatementCount(), 1)
+      s.executeUpdate("INSERT INTO t VALUES (4)")
+      assertEquals(c.openStatementCount(), 0)
       s.close()
       assertEquals(c.openStatementCount(), 0)
     }

@@ -28,15 +28,10 @@ import java.{util => ju}
 import java.io.Reader
 import java.net.URL
 
-/** @param ownsHandle
-  *   finalize `stmt` on close. False for a PreparedStatement's result sets: the
-  *   statement owns the handle, and they only reset it.
-  */
 class SQLiteResultSet(
     statement: SQLiteStatement,
     db: Ptr[sqlite3],
-    stmt: Ptr[sqlite3_stmt],
-    ownsHandle: Boolean
+    stmt: Ptr[sqlite3_stmt]
 ) extends SimpleResultSet {
 
   override def deleteRow(): Unit = ???
@@ -495,8 +490,6 @@ class SQLiteResultSet(
   private var _isBeforeFirst = true
   private var _isAfterLast = false
 
-  if (ownsHandle) statement.sqliteConnection.registerHandleOwner(this)
-
   override def next(): Boolean = {
     checkClosed()
     if (isAfterLast) return false
@@ -521,12 +514,8 @@ class SQLiteResultSet(
   override def close(): Unit = {
     if (!_closed) {
       _closed = true
-      if (ownsHandle) {
-        sqlite3_finalize(stmt)
-        statement.sqliteConnection.unregisterHandleOwner(this)
-      } else {
-        sqlite3_reset(stmt)
-      }
+      // The statement owns the handle.
+      sqlite3_reset(stmt)
     }
   }
 
