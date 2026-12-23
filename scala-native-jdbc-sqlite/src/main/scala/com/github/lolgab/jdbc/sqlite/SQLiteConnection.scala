@@ -162,6 +162,25 @@ class SQLiteConnection(filename: String) extends Connection {
   private var closed = false
   private var autoCommit = true
 
+  private val openStatements = new ju.HashSet[SQLiteStatement]()
+
+  private[sqlite] def registerStatement(s: SQLiteStatement): Unit =
+    openStatements.add(s)
+
+  private[sqlite] def unregisterStatement(s: SQLiteStatement): Unit =
+    openStatements.remove(s)
+
+  private[sqlite] def openStatementCount(): Int = {
+    checkClosed()
+    var count = 0
+    var stmt = sqlite3_next_stmt(db, null)
+    while (stmt != null) {
+      count += 1
+      stmt = sqlite3_next_stmt(db, stmt)
+    }
+    count
+  }
+
   locally {
     Zone {
       val dbPtr = alloc[Ptr[sqlite3]]()
@@ -218,6 +237,15 @@ class SQLiteConnection(filename: String) extends Connection {
         } catch {
           case _: SQLException => // Ignore
         }
+      }
+      val statements = new ju.ArrayList[SQLiteStatement](openStatements)
+      openStatements.clear()
+      statements.forEach(_.close())
+      // Stray handles would keep the connection and its file locks alive.
+      var stmt = sqlite3_next_stmt(db, null)
+      while (stmt != null) {
+        sqlite3_finalize(stmt)
+        stmt = sqlite3_next_stmt(db, null)
       }
       sqlite3_close_v2(db)
       closed = true

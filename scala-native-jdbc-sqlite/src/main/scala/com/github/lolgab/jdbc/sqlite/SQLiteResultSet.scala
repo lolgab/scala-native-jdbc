@@ -203,8 +203,6 @@ class SQLiteResultSet(
 
   override def updateNull(columnLabel: String): Unit = ???
 
-  override def isClosed(): Boolean = ???
-
   override def getMetaData(): ResultSetMetaData = ???
 
   override def updateRow(): Unit = ???
@@ -505,6 +503,8 @@ class SQLiteResultSet(
       case SQLITE_DONE =>
         _isBeforeFirst = false
         _isAfterLast = true
+        // Release the read lock now.
+        sqlite3_reset(stmt)
         false
       case _ =>
         throw SQLiteOps.sqliteException(db, "Error while moving to next row")
@@ -513,10 +513,13 @@ class SQLiteResultSet(
 
   override def close(): Unit = {
     if (!_closed) {
-      sqlite3_finalize(stmt)
       _closed = true
+      // The statement owns the handle.
+      sqlite3_reset(stmt)
     }
   }
+
+  override def isClosed(): Boolean = _closed
 
   override def isBeforeFirst(): Boolean = {
     checkClosed()

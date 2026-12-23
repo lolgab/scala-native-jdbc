@@ -93,6 +93,9 @@ lazy val `scala-native-jdbc-sqlite-tests` =
       scalaVersions = scalaVersions,
       axisValues = Seq.empty,
       configure = _.dependsOn(`scala-native-jdbc-sqlite`).settings(
+        // Native-only: these use driver internals.
+        Test / unmanagedSourceDirectories +=
+          (ThisBuild / baseDirectory).value / "scala-native-jdbc-sqlite-tests" / "src" / "test" / "scala-native",
         nativeConfig ~= { c =>
           c.withServiceProviders(
             Map(
@@ -138,6 +141,25 @@ lazy val `scala-native-jdbc-duckdb-tests` = projectMatrix
       }
     )
   )
+
+lazy val `scala-native-jdbc-sqlite-bench` = project
+  .in(file("scala-native-jdbc-sqlite-bench"))
+  .settings(
+    name := "scala-native-jdbc-sqlite-bench",
+    noPublishSettings,
+    nativeConfig ~= { c =>
+      c.withMode(scala.scalanative.build.Mode.releaseFast)
+        .withServiceProviders(
+          Map(
+            "java.sql.Driver" -> Seq(
+              "com.github.lolgab.jdbc.sqlite.SQLiteDriver"
+            )
+          )
+        )
+    }
+  )
+  .enablePlugins(ScalaNativePlugin)
+  .dependsOn(`scala-native-jdbc-sqlite`)
 
 lazy val root = project
   .in(file("."))
