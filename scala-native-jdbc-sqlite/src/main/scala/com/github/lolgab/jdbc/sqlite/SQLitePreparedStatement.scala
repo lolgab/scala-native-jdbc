@@ -250,7 +250,6 @@ class SQLitePreparedStatement(
     }
   }
 
-  // JDBC forbids the String variants on a PreparedStatement.
   private def invalid(): Nothing =
     throw SQLException("Cannot run a SQL string on a PreparedStatement")
 

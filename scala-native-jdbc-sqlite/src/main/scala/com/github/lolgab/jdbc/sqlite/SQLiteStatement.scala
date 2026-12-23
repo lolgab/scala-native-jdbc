@@ -120,7 +120,6 @@ class SQLiteStatement(
   override def isWrapperFor(iface: Class[?]): Boolean = ???
 
   protected var currentResultSet: SQLiteResultSet = null
-  // Kept until the next execution or close(), as in xerial's driver.
   private var queryHandle: Ptr[sqlite3_stmt] = null
   private var closed = false
   private var maxRows = 0

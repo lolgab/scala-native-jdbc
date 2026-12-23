@@ -162,7 +162,6 @@ class SQLiteConnection(filename: String) extends Connection {
   private var closed = false
   private var autoCommit = true
 
-  // Statements holding a handle.
   private val openStatements = new ju.HashSet[SQLiteStatement]()
 
   private[sqlite] def registerStatement(s: SQLiteStatement): Unit =
@@ -171,7 +170,6 @@ class SQLiteConnection(filename: String) extends Connection {
   private[sqlite] def unregisterStatement(s: SQLiteStatement): Unit =
     openStatements.remove(s)
 
-  // For tests.
   private[sqlite] def openStatementCount(): Int = {
     checkClosed()
     var count = 0
