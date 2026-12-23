@@ -39,12 +39,6 @@ class SQLiteResultSet(
     ownsHandle: Boolean
 ) extends SimpleResultSet {
 
-  def this(
-      statement: SQLiteStatement,
-      db: Ptr[sqlite3],
-      stmt: Ptr[sqlite3_stmt]
-  ) = this(statement, db, stmt, ownsHandle = true)
-
   override def deleteRow(): Unit = ???
 
   override def getShort(columnIndex: Int): Short = ???
