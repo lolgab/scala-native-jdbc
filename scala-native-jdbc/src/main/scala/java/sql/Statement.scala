@@ -78,6 +78,19 @@ trait Statement extends AutoCloseable {
   /** Retrieves whether this Statement object has been closed.
     */
   def isClosed(): Boolean
+
+  /** Adds the given SQL command to the current list of commands.
+    */
+  def addBatch(sql: String): Unit
+
+  /** Empties the current list of SQL commands.
+    */
+  def clearBatch(): Unit
+
+  /** Submits the batch of commands to the database; the array holds one update
+    * count per command.
+    */
+  def executeBatch(): scala.Array[Int]
 }
 
 object Statement {
@@ -85,6 +98,10 @@ object Statement {
   final val CLOSE_CURRENT_RESULT = 1
   final val KEEP_CURRENT_RESULT = 2
   final val CLOSE_ALL_RESULTS = 3
+
+  // Constants for executeBatch update counts
+  final val SUCCESS_NO_INFO = -2
+  final val EXECUTE_FAILED = -3
 
   // Constants for result set types
   final val NO_GENERATED_KEYS = 1

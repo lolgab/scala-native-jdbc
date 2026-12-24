@@ -69,6 +69,10 @@ trait PreparedStatement extends Statement {
     */
   def clearParameters(): Unit
 
+  /** Adds the current set of parameters to this object's batch of commands.
+    */
+  def addBatch(): Unit
+
   def setShort(parameterIndex: Int, x: Short): Unit
   def setByte(parameterIndex: Int, x: Byte): Unit
   def setBigDecimal(parameterIndex: Int, x: java.math.BigDecimal): Unit

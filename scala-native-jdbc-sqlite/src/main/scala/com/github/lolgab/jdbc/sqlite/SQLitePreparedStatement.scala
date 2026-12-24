@@ -27,6 +27,7 @@ import java.io.InputStream
 import java.sql.*
 import java.{util => ju}
 import java.io.Reader
+import scala.collection.mutable.ArrayBuffer
 
 class SQLitePreparedStatement(
     connection: SQLiteConnection,
@@ -42,6 +43,11 @@ class SQLitePreparedStatement(
     }
   }
   connection.registerStatement(this)
+
+  // SQLite cannot read bindings back, so addBatch copies these.
+  private val params =
+    new scala.Array[AnyRef](sqlite3_bind_parameter_count(stmt))
+  private val batchRows = ArrayBuffer.empty[scala.Array[AnyRef]]
 
   def getParameterMetaData(): ParameterMetaData = ???
 
@@ -172,7 +178,72 @@ class SQLitePreparedStatement(
 
   def setArray(parameterIndex: Int, x: java.sql.Array): Unit = ???
 
-  def addBatch(): Unit = ???
+  def addBatch(): Unit = {
+    checkClosed()
+    batchRows += params.clone()
+  }
+
+  override def addBatch(sql: String): Unit = invalid()
+
+  override def clearBatch(): Unit = batchRows.clear()
+
+  // Like xerial: rows run one by one with no enclosing transaction, and the
+  // parameters are cleared afterwards.
+  override def executeBatch(): scala.Array[Int] = {
+    checkClosed()
+    closeCurrentResultSet()
+    updateCount = -1
+    val changes = new scala.Array[Int](batchRows.length)
+    try {
+      for (i <- batchRows.indices) {
+        sqlite3_reset(stmt)
+        val row = batchRows(i)
+        for (j <- row.indices) bindValue(j + 1, row(j))
+        val result = sqlite3_step(stmt)
+        if (result != SQLITE_DONE) {
+          val cause =
+            if (result == SQLITE_ROW) null
+            else SQLiteOps.sqliteException(db, "Failed to execute batch")
+          val message =
+            if (cause == null) "query returns results" else cause.getMessage
+          throw BatchUpdateException(
+            s"batch entry $i: $message",
+            null,
+            0,
+            changes,
+            cause
+          )
+        }
+        changes(i) = sqlite3_changes(db)
+      }
+    } finally {
+      batchRows.clear()
+      sqlite3_reset(stmt)
+      sqlite3_clear_bindings(stmt)
+      ju.Arrays.fill(params, null)
+    }
+    changes
+  }
+
+  private def bindValue(parameterIndex: Int, value: AnyRef): Unit =
+    value match {
+      case null =>
+        if (sqlite3_bind_null(stmt, parameterIndex) != SQLITE_OK) {
+          throw SQLiteOps.sqliteException(
+            db,
+            s"Failed to bind null to parameter $parameterIndex"
+          )
+        }
+      case v: String => SQLiteOps.bindString(db, stmt, parameterIndex, v)
+      case v: java.lang.Integer =>
+        SQLiteOps.bindInt(db, stmt, parameterIndex, v)
+      case v: java.lang.Long => SQLiteOps.bindLong(db, stmt, parameterIndex, v)
+      case v: java.lang.Double =>
+        SQLiteOps.bindDouble(db, stmt, parameterIndex, v)
+      case v: scala.Array[Byte] =>
+        SQLiteOps.bindBytes(db, stmt, parameterIndex, v)
+      case v => throw IllegalStateException(s"Unexpected parameter $v")
+    }
 
   def setBigDecimal(parameterIndex: Int, x: java.math.BigDecimal): Unit =
     setString(parameterIndex, if (x == null) null else x.toString)
@@ -220,47 +291,43 @@ class SQLitePreparedStatement(
   def setString(parameterIndex: Int, x: String): Unit = {
     beforeBind()
     SQLiteOps.bindString(db, stmt, parameterIndex, x)
+    params(parameterIndex - 1) = x
   }
 
   def setInt(parameterIndex: Int, x: Int): Unit = {
     beforeBind()
     SQLiteOps.bindInt(db, stmt, parameterIndex, x)
+    params(parameterIndex - 1) = Integer.valueOf(x)
   }
 
   def setLong(parameterIndex: Int, x: Long): Unit = {
     beforeBind()
     SQLiteOps.bindLong(db, stmt, parameterIndex, x)
+    params(parameterIndex - 1) = java.lang.Long.valueOf(x)
   }
 
   def setDouble(parameterIndex: Int, x: Double): Unit = {
     beforeBind()
     SQLiteOps.bindDouble(db, stmt, parameterIndex, x)
+    params(parameterIndex - 1) = java.lang.Double.valueOf(x)
   }
 
-  def setFloat(parameterIndex: Int, x: Float): Unit = {
-    beforeBind()
-    SQLiteOps.bindDouble(db, stmt, parameterIndex, x.toDouble)
-  }
+  def setFloat(parameterIndex: Int, x: Float): Unit =
+    setDouble(parameterIndex, x.toDouble)
 
-  def setBoolean(parameterIndex: Int, x: Boolean): Unit = {
-    beforeBind()
-    SQLiteOps.bindInt(db, stmt, parameterIndex, if (x) 1 else 0)
-  }
+  def setBoolean(parameterIndex: Int, x: Boolean): Unit =
+    setInt(parameterIndex, if (x) 1 else 0)
 
   def setNull(parameterIndex: Int, sqlType: Int): Unit = {
     beforeBind()
-    val result = sqlite3_bind_null(stmt, parameterIndex)
-    if (result != SQLITE_OK) {
-      throw SQLiteOps.sqliteException(
-        db,
-        s"Failed to bind null to parameter $parameterIndex"
-      )
-    }
+    bindValue(parameterIndex, null)
+    params(parameterIndex - 1) = null
   }
 
   def setBytes(parameterIndex: Int, x: scala.Array[Byte]): Unit = {
     beforeBind()
     SQLiteOps.bindBytes(db, stmt, parameterIndex, x)
+    params(parameterIndex - 1) = x
   }
 
   def clearParameters(): Unit = {
@@ -269,6 +336,7 @@ class SQLitePreparedStatement(
     if (result != SQLITE_OK) {
       throw SQLiteOps.sqliteException(db, "Failed to clear parameters")
     }
+    ju.Arrays.fill(params, null)
   }
 
   // Like xerial: date_class decides between INTEGER, TEXT and REAL.
