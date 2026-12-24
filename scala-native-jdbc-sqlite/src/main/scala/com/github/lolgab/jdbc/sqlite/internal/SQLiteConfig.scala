@@ -21,9 +21,6 @@ import java.{util => ju}
 
 import constants.*
 
-/** Connection settings from the URL and Properties, with xerial's names and
-  * defaults.
-  */
 private[sqlite] final class SQLiteConfig private (
     val filename: String,
     props: ju.Properties

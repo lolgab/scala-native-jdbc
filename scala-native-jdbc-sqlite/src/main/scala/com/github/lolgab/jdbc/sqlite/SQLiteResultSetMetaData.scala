@@ -23,9 +23,7 @@ import com.github.lolgab.jdbc.sqlite.internal.structs.*
 import com.github.lolgab.jdbc.sqlite.internal.functions.*
 import scala.scalanative.unsafe.*
 
-/** Column information, as xerial reports it. Value-dependent answers use the
-  * current row.
-  */
+/** Value-dependent answers use the current row. */
 private[sqlite] final class SQLiteResultSetMetaData(
     stmt: Ptr[sqlite3_stmt],
     checkOpen: () => Unit

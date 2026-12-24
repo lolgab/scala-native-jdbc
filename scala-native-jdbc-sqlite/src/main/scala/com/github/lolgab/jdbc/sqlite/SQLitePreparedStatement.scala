@@ -154,7 +154,6 @@ class SQLitePreparedStatement(
   def setObject(parameterIndex: Int, x: Object, targetSqlType: Int): Unit =
     setObject(parameterIndex, x)
 
-  // Same mapping as xerial; anything unknown is bound as its toString.
   def setObject(parameterIndex: Int, x: Object): Unit = x match {
     case null                    => setNull(parameterIndex, Types.NULL)
     case v: java.util.Date       => bindDate(parameterIndex, v)
@@ -187,8 +186,6 @@ class SQLitePreparedStatement(
 
   override def clearBatch(): Unit = batchRows.clear()
 
-  // Like xerial: rows run one by one with no enclosing transaction, and the
-  // parameters are cleared afterwards.
   override def executeBatch(): scala.Array[Int] = {
     checkClosed()
     closeCurrentResultSet()
@@ -339,7 +336,6 @@ class SQLitePreparedStatement(
     ju.Arrays.fill(params, null)
   }
 
-  // Like xerial: date_class decides between INTEGER, TEXT and REAL.
   private def bindDate(parameterIndex: Int, x: java.util.Date): Unit =
     if (x == null) setNull(parameterIndex, Types.NULL)
     else {

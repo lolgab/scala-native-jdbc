@@ -18,7 +18,6 @@ package tests
 
 import java.sql.*
 
-/** ResultSetMetaData, checked against xerial. */
 class ResultSetMetaDataTest extends munit.FunSuite {
 
   private def connection(): Connection = {

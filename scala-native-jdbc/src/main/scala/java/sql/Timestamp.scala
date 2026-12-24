@@ -22,8 +22,8 @@ import com.github.lolgab.jdbc.internal.LocalDateTimes.pad
 
 /** A java.util.Date with nanosecond precision.
   *
-  * Unlike the JDK, the superclass keeps the whole milliseconds: Scala Native's
-  * Date reads its field directly in equals, before and after.
+  * The superclass keeps the whole milliseconds: Scala Native's Date reads its
+  * field directly in equals, before and after.
   */
 class Timestamp(time: Long) extends java.util.Date(time) {
   private var nanos: Int = millisOfSecond(time) * 1000000

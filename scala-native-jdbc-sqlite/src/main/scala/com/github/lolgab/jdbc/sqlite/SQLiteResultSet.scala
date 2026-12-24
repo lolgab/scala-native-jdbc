@@ -683,8 +683,6 @@ class SQLiteResultSet(
     sqlite3_column_type(stmt, column - 1)
   }
 
-  // Like xerial: TEXT in date_string_format, REAL as a Julian day, INTEGER
-  // in date_precision units.
   private def readDate[A <: AnyRef](columnIndex: Int, error: String)(
       make: Long => A
   ): A = {

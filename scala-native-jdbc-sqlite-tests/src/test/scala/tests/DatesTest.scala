@@ -19,7 +19,6 @@ package tests
 import java.sql.*
 import java.util.Properties
 
-/** Dates and BigDecimal, checked against xerial and the JDK. */
 class DatesTest extends munit.FunSuite {
 
   private def connection(settings: (String, String)*): Connection = {
@@ -28,7 +27,6 @@ class DatesTest extends munit.FunSuite {
     DriverManager.getConnection("jdbc:sqlite::memory:", props)
   }
 
-  /** Binds `value` with `bind` and returns typeof and the stored text. */
   private def stored(c: Connection)(bind: (PreparedStatement, Int) => Unit) = {
     val p = c.prepareStatement("SELECT typeof(?1), CAST(?1 AS TEXT)")
     bind(p, 1)
@@ -39,7 +37,6 @@ class DatesTest extends munit.FunSuite {
     result
   }
 
-  /** A one row result of `value`, bound as a string, a double or a long. */
   private def select(c: Connection, value: Any): ResultSet = {
     val p = c.prepareStatement("SELECT ?")
     value match {
@@ -124,7 +121,7 @@ class DatesTest extends munit.FunSuite {
     } finally c.close()
   }
 
-  test("REAL dates read back as local time, as in xerial") {
+  test("REAL dates read back as local time") {
     val c = connection()
     try {
       assertEquals(

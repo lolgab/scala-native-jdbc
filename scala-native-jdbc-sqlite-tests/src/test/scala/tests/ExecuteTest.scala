@@ -18,7 +18,6 @@ package tests
 
 import java.sql.*
 
-/** Statement.execute and PreparedStatement.execute, checked against xerial. */
 class ExecuteTest extends munit.FunSuite {
 
   private def connection(): Connection = {

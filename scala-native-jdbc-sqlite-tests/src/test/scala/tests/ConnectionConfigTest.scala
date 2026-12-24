@@ -19,7 +19,6 @@ package tests
 import java.sql.*
 import java.util.Properties
 
-/** URL parameters and connection Properties, read as xerial reads them. */
 class ConnectionConfigTest extends munit.FunSuite {
 
   private def tempDb(): String = {

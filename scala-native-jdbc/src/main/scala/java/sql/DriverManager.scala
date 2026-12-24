@@ -64,7 +64,6 @@ object DriverManager {
     * given connection properties.
     */
   def getConnection(url: String, info: ju.Properties): Connection = {
-    // As in the JDK: the first driver error beats "No suitable driver".
     var reason: SQLException = null
     val connection = drivers.view
       .flatMap(driver =>

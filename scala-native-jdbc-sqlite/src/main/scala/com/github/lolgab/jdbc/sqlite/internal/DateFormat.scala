@@ -20,9 +20,7 @@ import java.sql.SQLException
 import com.github.lolgab.jdbc.internal.LocalDateTimes
 import com.github.lolgab.jdbc.internal.LocalDateTimes.pad
 
-/** xerial's date_string_format for the numeric letters y, M, d, H, m, s and S,
-  * printed and parsed like its FastDateFormat, in the local time zone.
-  */
+/** Supports only the letters y, M, d, H, m, s and S. */
 private[sqlite] final class DateFormat private (
     tokens: Array[DateFormat.Token]
 ) {
@@ -47,7 +45,7 @@ private[sqlite] final class DateFormat private (
 
   /** Matches a prefix of `source`; unset fields default to 1970-01-01 00:00. */
   def parse(source: String): Long = {
-    // As xerial: lets "yyyy-MM-dd HH:mm:ss" text match the default format.
+    // Lets "yyyy-MM-dd HH:mm:ss" text match the default format.
     val text = if (source.length == 19) source + ".000" else source
     def fail() = throw IllegalArgumentException(s"Unparseable date: \"$text\"")
     var year = 1970

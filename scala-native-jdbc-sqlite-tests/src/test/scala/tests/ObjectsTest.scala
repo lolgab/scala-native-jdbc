@@ -18,7 +18,6 @@ package tests
 
 import java.sql.*
 
-/** getObject and setObject, checked against xerial. */
 class ObjectsTest extends munit.FunSuite {
 
   private def connection(): Connection =

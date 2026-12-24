@@ -18,7 +18,6 @@ package tests
 
 import java.sql.*
 
-/** Statement and PreparedStatement batches, checked against xerial. */
 class BatchTest extends munit.FunSuite {
 
   private def connection(): Connection = {

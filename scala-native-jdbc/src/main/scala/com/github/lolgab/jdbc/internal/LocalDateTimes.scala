@@ -50,7 +50,7 @@ object LocalDateTimes {
     )
   }
 
-  /** Out of range fields carry over, like a lenient Calendar. */
+  /** Out of range fields carry over. */
   def epochMillis(
       year: Int,
       month: Int,

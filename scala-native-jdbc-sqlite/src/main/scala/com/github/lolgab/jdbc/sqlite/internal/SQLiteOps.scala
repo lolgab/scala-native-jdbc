@@ -175,7 +175,7 @@ object SQLiteOps {
     }
   }
 
-  /** As xerial reads a REAL date: a Julian day taken as local time. */
+  /** Reads the Julian day as local time, not UTC. */
   def julianDayToMillis(jd: Double): Long = {
     val w = jd + 0.5
     val z = w.toInt
