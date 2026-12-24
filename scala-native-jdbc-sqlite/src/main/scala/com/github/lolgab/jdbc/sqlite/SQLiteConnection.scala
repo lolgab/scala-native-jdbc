@@ -97,7 +97,15 @@ class SQLiteConnection(address: String, info: ju.Properties)
 
   override def rollback(savepoint: Savepoint): Unit = ???
 
-  override def isValid(timeout: Int): Boolean = ???
+  override def isValid(timeout: Int): Boolean = {
+    if (timeout < 0) throw SQLException(s"Invalid timeout: $timeout")
+    if (isClosed()) false
+    else {
+      val s = createStatement()
+      try s.execute("SELECT 1")
+      finally s.close()
+    }
+  }
 
   override def setReadOnly(readOnly: Boolean): Unit = ???
 

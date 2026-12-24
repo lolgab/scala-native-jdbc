@@ -79,6 +79,10 @@ trait Statement extends AutoCloseable {
     */
   def isClosed(): Boolean
 
+  /** Retrieves the Connection object that produced this Statement object.
+    */
+  def getConnection(): Connection
+
   /** Adds the given SQL command to the current list of commands.
     */
   def addBatch(sql: String): Unit

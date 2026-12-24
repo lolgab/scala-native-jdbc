@@ -69,7 +69,7 @@ class SQLiteStatement(
 
   override def getMaxFieldSize(): Int = ???
 
-  override def getConnection(): Connection = ???
+  override def getConnection(): Connection = connection
 
   override def getResultSetHoldability(): Int = ???
 

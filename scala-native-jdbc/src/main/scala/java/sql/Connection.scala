@@ -57,6 +57,10 @@ trait Connection extends AutoCloseable {
     */
   def isClosed(): Boolean
 
+  /** Returns true if the connection has not been closed and is still valid.
+    */
+  def isValid(timeout: Int): Boolean
+
   /** Creates a savepoint in the current transaction.
     */
   def setSavepoint(): Savepoint
