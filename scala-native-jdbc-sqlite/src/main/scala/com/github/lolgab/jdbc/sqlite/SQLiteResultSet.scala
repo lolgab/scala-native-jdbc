@@ -31,12 +31,13 @@ import java.net.URL
 class SQLiteResultSet(
     statement: SQLiteStatement,
     db: Ptr[sqlite3],
-    stmt: Ptr[sqlite3_stmt]
+    stmt: Ptr[sqlite3_stmt],
+    firstStep: Int
 ) extends SimpleResultSet {
 
   override def deleteRow(): Unit = ???
 
-  override def getShort(columnIndex: Int): Short = ???
+  override def getShort(columnIndex: Int): Short = getInt(columnIndex).toShort
 
   override def updateInt(columnIndex: Int, x: Int): Unit = ???
 
@@ -175,9 +176,22 @@ class SQLiteResultSet(
       x: java.math.BigDecimal
   ): Unit = ???
 
-  override def getObject(columnIndex: Int): Object = ???
-
-  override def getObject(columnLabel: String): Object = ???
+  override def getObject(columnIndex: Int): Object = {
+    checkClosed()
+    checkColumnIndex(columnIndex)
+    sqlite3_column_type(stmt, columnIndex - 1) match {
+      case SQLITE_INTEGER =>
+        val v = getLong(columnIndex)
+        if (v.isValidInt) Integer.valueOf(v.toInt)
+        else java.lang.Long.valueOf(v)
+      case SQLITE_FLOAT => java.lang.Double.valueOf(getDouble(columnIndex))
+      case SQLITE_BLOB  => getBytes(columnIndex)
+      case SQLITE_NULL  =>
+        _lastWasNull = true
+        null
+      case _ => getString(columnIndex)
+    }
+  }
 
   override def getObject(
       columnIndex: Int,
@@ -189,9 +203,37 @@ class SQLiteResultSet(
       map: ju.Map[String, Class[?]]
   ): Object = ???
 
-  override def getObject[T](columnIndex: Int, `type`: Class[T]): T = ???
-
-  override def getObject[T](columnLabel: String, `type`: Class[T]): T = ???
+  override def getObject[T](columnIndex: Int, `type`: Class[T]): T = {
+    def number(value: => Any): T = {
+      checkClosed()
+      checkColumnIndex(columnIndex)
+      sqlite3_column_type(stmt, columnIndex - 1) match {
+        case SQLITE_INTEGER | SQLITE_FLOAT => value.asInstanceOf[T]
+        case _                             =>
+          throw SQLException(s"Bad value for type ${`type`.getSimpleName}")
+      }
+    }
+    val result: Any =
+      if (`type` == null) throw SQLException("requested type cannot be null")
+      else if (`type` == classOf[String]) getString(columnIndex)
+      else if (`type` == classOf[java.lang.Boolean]) getBoolean(columnIndex)
+      else if (`type` == classOf[java.math.BigDecimal])
+        getBigDecimal(columnIndex)
+      else if (`type` == classOf[scala.Array[Byte]]) getBytes(columnIndex)
+      else if (`type` == classOf[Date]) getDate(columnIndex)
+      else if (`type` == classOf[Time]) getTime(columnIndex)
+      else if (`type` == classOf[Timestamp]) getTimestamp(columnIndex)
+      else if (`type` == classOf[java.lang.Double])
+        number(getDouble(columnIndex))
+      else if (`type` == classOf[java.lang.Long]) number(getLong(columnIndex))
+      else if (`type` == classOf[java.lang.Float]) number(getFloat(columnIndex))
+      else if (`type` == classOf[java.lang.Integer]) number(getInt(columnIndex))
+      else
+        throw SQLFeatureNotSupportedException(
+          s"getObject for ${`type`.getName} is not supported"
+        )
+    result.asInstanceOf[T]
+  }
 
   override def updateSQLXML(columnIndex: Int, xmlObject: SQLXML): Unit = ???
 
@@ -203,17 +245,20 @@ class SQLiteResultSet(
 
   override def updateNull(columnLabel: String): Unit = ???
 
-  override def getMetaData(): ResultSetMetaData = ???
+  override def getMetaData(): ResultSetMetaData = {
+    checkClosed()
+    SQLiteResultSetMetaData(stmt, () => checkClosed())
+  }
 
   override def updateRow(): Unit = ???
 
-  override def getDate(columnIndex: Int): Date = ???
+  override def getDate(columnIndex: Int): Date =
+    readDate(columnIndex, "Error parsing date")(Date(_))
 
-  override def getDate(columnLabel: String): Date = ???
+  override def getDate(columnIndex: Int, cal: ju.Calendar): Date = noCalendar()
 
-  override def getDate(columnIndex: Int, cal: ju.Calendar): Date = ???
-
-  override def getDate(columnLabel: String, cal: ju.Calendar): Date = ???
+  override def getDate(columnLabel: String, cal: ju.Calendar): Date =
+    noCalendar()
 
   override def moveToCurrentRow(): Unit = ???
 
@@ -292,9 +337,7 @@ class SQLiteResultSet(
 
   override def updateString(columnLabel: String, x: String): Unit = ???
 
-  override def getByte(columnIndex: Int): Byte = ???
-
-  override def getByte(columnLabel: String): Byte = ???
+  override def getByte(columnIndex: Int): Byte = getInt(columnIndex).toByte
 
   override def getFetchSize(): Int = ???
 
@@ -306,7 +349,7 @@ class SQLiteResultSet(
 
   override def getConcurrency(): Int = ???
 
-  override def getStatement(): Statement = ???
+  override def getStatement(): Statement = statement
 
   override def afterLast(): Unit = ???
 
@@ -407,22 +450,22 @@ class SQLiteResultSet(
 
   override def updateDate(columnLabel: String, x: Date): Unit = ???
 
-  override def getTime(columnIndex: Int): Time = ???
+  override def getTime(columnIndex: Int): Time =
+    readDate(columnIndex, "Error parsing time")(Time(_))
 
-  override def getTime(columnLabel: String): Time = ???
+  override def getTime(columnIndex: Int, cal: ju.Calendar): Time = noCalendar()
 
-  override def getTime(columnIndex: Int, cal: ju.Calendar): Time = ???
+  override def getTime(columnLabel: String, cal: ju.Calendar): Time =
+    noCalendar()
 
-  override def getTime(columnLabel: String, cal: ju.Calendar): Time = ???
+  override def getTimestamp(columnIndex: Int): Timestamp =
+    readDate(columnIndex, "Error parsing time stamp")(Timestamp(_))
 
-  override def getTimestamp(columnIndex: Int): Timestamp = ???
-
-  override def getTimestamp(columnLabel: String): Timestamp = ???
-
-  override def getTimestamp(columnIndex: Int, cal: ju.Calendar): Timestamp = ???
+  override def getTimestamp(columnIndex: Int, cal: ju.Calendar): Timestamp =
+    noCalendar()
 
   override def getTimestamp(columnLabel: String, cal: ju.Calendar): Timestamp =
-    ???
+    noCalendar()
 
   override def getNClob(columnIndex: Int): NClob = ???
 
@@ -470,9 +513,25 @@ class SQLiteResultSet(
       scale: Int
   ): java.math.BigDecimal = ???
 
-  override def getBigDecimal(columnIndex: Int): java.math.BigDecimal = ???
-
-  override def getBigDecimal(columnLabel: String): java.math.BigDecimal = ???
+  override def getBigDecimal(columnIndex: Int): java.math.BigDecimal = {
+    checkClosed()
+    checkColumnIndex(columnIndex)
+    val col = columnIndex - 1
+    val columnType = sqlite3_column_type(stmt, col)
+    _lastWasNull = columnType == SQLITE_NULL
+    columnType match {
+      case SQLITE_NULL    => null
+      case SQLITE_INTEGER =>
+        java.math.BigDecimal.valueOf(sqlite3_column_int64(stmt, col).value)
+      case _ =>
+        val text = SQLiteOps.getString(stmt, col)
+        try new java.math.BigDecimal(text)
+        catch {
+          case _: NumberFormatException =>
+            throw SQLException(s"Bad value for type BigDecimal : $text")
+        }
+    }
+  }
 
   override def getUnicodeStream(columnIndex: Int): InputStream = ???
 
@@ -490,11 +549,19 @@ class SQLiteResultSet(
   private var _isBeforeFirst = true
   private var _isAfterLast = false
 
+  private var pendingStep = firstStep
+
   override def next(): Boolean = {
     checkClosed()
     if (isAfterLast) return false
 
-    val result = sqlite3_step(stmt)
+    val result =
+      if (pendingStep == SQLiteResultSet.NotStepped) sqlite3_step(stmt)
+      else {
+        val step = pendingStep
+        pendingStep = SQLiteResultSet.NotStepped
+        step
+      }
     result match {
       case SQLITE_ROW =>
         _isBeforeFirst = false
@@ -616,6 +683,42 @@ class SQLiteResultSet(
     sqlite3_column_type(stmt, column - 1)
   }
 
+  // Like xerial: TEXT in date_string_format, REAL as a Julian day, INTEGER
+  // in date_precision units.
+  private def readDate[A <: AnyRef](columnIndex: Int, error: String)(
+      make: Long => A
+  ): A = {
+    checkClosed()
+    checkColumnIndex(columnIndex)
+    val col = columnIndex - 1
+    val config = statement.sqliteConnection.config
+    val columnType = sqlite3_column_type(stmt, col)
+    _lastWasNull = columnType == SQLITE_NULL
+    columnType match {
+      case SQLITE_NULL => null.asInstanceOf[A]
+      case SQLITE_TEXT =>
+        val text = SQLiteOps.getString(stmt, col)
+        if (text.isEmpty) null.asInstanceOf[A]
+        else {
+          val millis =
+            try config.dateFormat.parse(text)
+            catch {
+              case e: IllegalArgumentException => throw SQLException(error, e)
+            }
+          make(millis)
+        }
+      case SQLITE_FLOAT =>
+        make(SQLiteOps.julianDayToMillis(sqlite3_column_double(stmt, col)))
+      case _ =>
+        make(sqlite3_column_int64(stmt, col).value * config.dateMultiplier)
+    }
+  }
+
+  private def noCalendar(): Nothing =
+    throw SQLFeatureNotSupportedException(
+      "Calendar is not available on Scala Native"
+    )
+
   private def checkClosed(): Unit = {
     if (_closed) {
       throw SQLException("ResultSet is closed")
@@ -641,4 +744,9 @@ class SQLiteResultSet(
     }
     throw SQLException(s"Column not found: $columnLabel")
   }
+}
+
+private[sqlite] object SQLiteResultSet {
+  // firstStep when the caller has not stepped the statement yet.
+  final val NotStepped = -1
 }

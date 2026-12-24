@@ -75,6 +75,30 @@ trait ResultSet extends AutoCloseable {
   def getFloat(columnLabel: String): Float
   def getBoolean(columnLabel: String): Boolean
   def getBytes(columnLabel: String): scala.Array[Byte]
+
+  def getByte(columnIndex: Int): Byte
+  def getByte(columnLabel: String): Byte
+  def getObject(columnIndex: Int): Object
+  def getObject(columnLabel: String): Object
+  def getObject[T](columnIndex: Int, `type`: Class[T]): T
+  def getObject[T](columnLabel: String, `type`: Class[T]): T
+  def getBigDecimal(columnIndex: Int): java.math.BigDecimal
+  def getBigDecimal(columnLabel: String): java.math.BigDecimal
+  def getDate(columnIndex: Int): Date
+  def getDate(columnLabel: String): Date
+  def getTime(columnIndex: Int): Time
+  def getTime(columnLabel: String): Time
+  def getTimestamp(columnIndex: Int): Timestamp
+  def getTimestamp(columnLabel: String): Timestamp
+
+  /** Retrieves the number, types and properties of this ResultSet object's
+    * columns.
+    */
+  def getMetaData(): ResultSetMetaData
+
+  /** Retrieves the Statement object that produced this ResultSet object.
+    */
+  def getStatement(): Statement
 }
 
 object ResultSet {

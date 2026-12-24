@@ -16,7 +16,7 @@
 
 package com.github.lolgab.jdbc.duckdb
 
-import java.sql.{Driver, DriverPropertyInfo, Connection, SQLException}
+import java.sql.{Driver, DriverPropertyInfo, Connection}
 import scala.collection.mutable
 import java.{util => ju}
 import java.util.logging.Logger
@@ -32,9 +32,8 @@ class DuckDBDriver extends Driver {
   ): scala.Array[DriverPropertyInfo] = ???
 
   override def connect(url: String, info: ju.Properties): Connection = {
-    if (!acceptsURL(url)) {
-      throw SQLException(s"Invalid DuckDB URL: $url")
-    }
+    // JDBC: null tells DriverManager to try the next driver.
+    if (!acceptsURL(url)) return null
 
     val filename = url.substring(urlPrefix.length)
     DuckDBConnection(filename)

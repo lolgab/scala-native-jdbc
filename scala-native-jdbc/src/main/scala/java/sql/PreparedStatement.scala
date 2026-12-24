@@ -68,4 +68,29 @@ trait PreparedStatement extends Statement {
   /** Clears the current parameter values immediately.
     */
   def clearParameters(): Unit
+
+  def setShort(parameterIndex: Int, x: Short): Unit
+  def setByte(parameterIndex: Int, x: Byte): Unit
+  def setBigDecimal(parameterIndex: Int, x: java.math.BigDecimal): Unit
+  def setDate(parameterIndex: Int, x: Date): Unit
+  def setTime(parameterIndex: Int, x: Time): Unit
+  def setTimestamp(parameterIndex: Int, x: Timestamp): Unit
+  def setObject(parameterIndex: Int, x: Object): Unit
+  def setObject(parameterIndex: Int, x: Object, targetSqlType: Int): Unit
+  def setObject(
+      parameterIndex: Int,
+      x: Object,
+      targetSqlType: Int,
+      scaleOrLength: Int
+  ): Unit
+
+  /** Executes the SQL statement in this PreparedStatement object, which may be
+    * any kind of SQL statement.
+    */
+  def execute(): Boolean
+
+  /** Retrieves a ResultSetMetaData object that describes the columns of the
+    * ResultSet object returned when this statement is executed.
+    */
+  def getMetaData(): ResultSetMetaData
 }

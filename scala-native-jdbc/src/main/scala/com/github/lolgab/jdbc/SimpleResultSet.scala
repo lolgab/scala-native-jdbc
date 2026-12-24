@@ -45,5 +45,25 @@ trait SimpleResultSet extends ResultSet {
   override def getBytes(columnLabel: String): scala.Array[Byte] = {
     getBytes(findColumn(columnLabel))
   }
-
+  override def getByte(columnLabel: String): Byte = {
+    getByte(findColumn(columnLabel))
+  }
+  override def getObject(columnLabel: String): Object = {
+    getObject(findColumn(columnLabel))
+  }
+  override def getObject[T](columnLabel: String, `type`: Class[T]): T = {
+    getObject(findColumn(columnLabel), `type`)
+  }
+  override def getBigDecimal(columnLabel: String): java.math.BigDecimal = {
+    getBigDecimal(findColumn(columnLabel))
+  }
+  override def getDate(columnLabel: String): java.sql.Date = {
+    getDate(findColumn(columnLabel))
+  }
+  override def getTime(columnLabel: String): java.sql.Time = {
+    getTime(findColumn(columnLabel))
+  }
+  override def getTimestamp(columnLabel: String): java.sql.Timestamp = {
+    getTimestamp(findColumn(columnLabel))
+  }
 }

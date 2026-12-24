@@ -20,7 +20,6 @@ import scala.collection.mutable
 import scala.util.Try
 
 import scala.jdk.CollectionConverters.*
-import scala.util.control.NonFatal
 import java.{util => ju}
 
 /** The basic service for managing a set of JDBC drivers.
@@ -58,13 +57,29 @@ object DriverManager {
     val properties = java.util.Properties()
     if (user != null) properties.setProperty("user", user)
     if (password != null) properties.setProperty("password", password)
-    drivers.view
+    getConnection(url, properties)
+  }
+
+  /** Attempts to establish a connection to the given database URL with the
+    * given connection properties.
+    */
+  def getConnection(url: String, info: ju.Properties): Connection = {
+    // As in the JDK: the first driver error beats "No suitable driver".
+    var reason: SQLException = null
+    val connection = drivers.view
       .flatMap(driver =>
-        try { Option(driver.connect(url, properties)) }
-        catch { case NonFatal(_) => None }
+        try { Option(driver.connect(url, info)) }
+        catch {
+          case e: SQLException =>
+            if (reason == null) reason = e
+            None
+        }
       )
       .headOption
-      .getOrElse(throw SQLException(s"No suitable driver found for $url"))
+    connection.getOrElse {
+      if (reason != null) throw reason
+      throw SQLException(s"No suitable driver found for $url")
+    }
   }
 
   /** Retrieves an Enumeration of all of the currently loaded JDBC drivers.

@@ -17,6 +17,7 @@
 package com.github.lolgab.jdbc.sqlite
 
 import java.sql.*
+import com.github.lolgab.jdbc.sqlite.internal.SQLiteConfig
 import com.github.lolgab.jdbc.sqlite.internal.SQLiteOps
 import com.github.lolgab.jdbc.sqlite.internal.constants.*
 import com.github.lolgab.jdbc.sqlite.internal.structs.*
@@ -25,7 +26,10 @@ import scala.scalanative.unsafe.*
 import java.util.concurrent.Executor
 import java.{util => ju}
 
-class SQLiteConnection(filename: String) extends Connection {
+class SQLiteConnection(address: String, info: ju.Properties)
+    extends Connection {
+
+  def this(address: String) = this(address, new ju.Properties())
 
   override def createStruct(
       typeName: String,
@@ -158,6 +162,7 @@ class SQLiteConnection(filename: String) extends Connection {
 
   override def isWrapperFor(iface: Class[?]): Boolean = ???
 
+  private[sqlite] val config = SQLiteConfig(address, info)
   private var db: Ptr[sqlite3] = null
   private var closed = false
   private var autoCommit = true
@@ -182,13 +187,36 @@ class SQLiteConnection(filename: String) extends Connection {
   }
 
   locally {
-    Zone {
+    val result = Zone {
       val dbPtr = alloc[Ptr[sqlite3]]()
-      val result = sqlite3_open(toCString(filename), dbPtr)
-      if (result != SQLITE_OK) {
-        throw SQLException(s"Failed to open database: $filename")
-      }
+      val result = sqlite3_open_v2(
+        toCString(config.filename),
+        dbPtr,
+        config.openFlags,
+        null
+      )
       db = !dbPtr
+      result
+    }
+    try {
+      if (result != SQLITE_OK) {
+        val message = s"Failed to open database: ${config.filename}"
+        throw (
+          if (db == null) SQLException(message)
+          else SQLiteOps.sqliteException(db, message)
+        )
+      }
+      sqlite3_busy_timeout(db, config.busyTimeout)
+      config.limits.foreach((id, value) => sqlite3_limit(db, id, value))
+      config.pragmas.foreach((key, value) =>
+        executePragma(s"PRAGMA $key=$value")
+      )
+    } catch {
+      case e: SQLException =>
+        // SQLite returns a handle even when opening fails.
+        sqlite3_close_v2(db)
+        db = null
+        throw e
     }
   }
 
@@ -203,7 +231,9 @@ class SQLiteConnection(filename: String) extends Connection {
   override def setAutoCommit(autoCommit: Boolean): Unit = {
     checkClosed()
     if (this.autoCommit != autoCommit) {
-      executeSimpleStatement(if (autoCommit) "COMMIT" else "BEGIN")
+      executeSimpleStatement(
+        if (autoCommit) "COMMIT" else config.beginStatement
+      )
       this.autoCommit = autoCommit
     }
   }
@@ -217,7 +247,7 @@ class SQLiteConnection(filename: String) extends Connection {
     checkClosed()
     if (!autoCommit) {
       executeSimpleStatement("COMMIT")
-      executeSimpleStatement("BEGIN")
+      executeSimpleStatement(config.beginStatement)
     }
   }
 
@@ -225,7 +255,7 @@ class SQLiteConnection(filename: String) extends Connection {
     checkClosed()
     if (!autoCommit) {
       executeSimpleStatement("ROLLBACK")
-      executeSimpleStatement("BEGIN")
+      executeSimpleStatement(config.beginStatement)
     }
   }
 
@@ -310,6 +340,19 @@ class SQLiteConnection(filename: String) extends Connection {
             db,
             s"Failed to execute statement: $sql"
           )
+        }
+      }
+    }
+  }
+
+  // Some pragmas, like journal_mode, return a row.
+  private def executePragma(sql: String): Unit = {
+    Zone {
+      SQLiteOps.withStatement(db, sql) { stmt =>
+        var result = sqlite3_step(stmt)
+        while (result == SQLITE_ROW) result = sqlite3_step(stmt)
+        if (result != SQLITE_DONE) {
+          throw SQLiteOps.sqliteException(db, s"Failed to execute: $sql")
         }
       }
     }

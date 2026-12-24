@@ -64,6 +64,8 @@ object constants {
   final val SQLITE_OPEN_READONLY = 0x00000001
   final val SQLITE_OPEN_READWRITE = 0x00000002
   final val SQLITE_OPEN_CREATE = 0x00000004
+  final val SQLITE_OPEN_URI = 0x00000040
+  final val SQLITE_OPEN_SHAREDCACHE = 0x00020000
 
   final val SQLITE_STATIC = // Does not work on 32 bit architectures
     Boxes.boxToCFuncPtr1[Ptr[Byte], Unit](Intrinsics.castLongToRawPtr(0L))

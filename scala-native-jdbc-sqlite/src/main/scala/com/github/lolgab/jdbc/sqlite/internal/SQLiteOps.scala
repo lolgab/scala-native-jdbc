@@ -18,6 +18,8 @@ package com.github.lolgab.jdbc.sqlite.internal
 
 import java.sql.SQLException
 
+import com.github.lolgab.jdbc.internal.LocalDateTimes
+
 import scala.scalanative.libc.string.memcpy
 import scala.scalanative.unsafe.*
 import scala.scalanative.unsigned.*
@@ -172,6 +174,37 @@ object SQLiteOps {
       throw sqliteException(db, s"SQLite operation failed with code: $result")
     }
   }
+
+  /** As xerial reads a REAL date: a Julian day taken as local time. */
+  def julianDayToMillis(jd: Double): Long = {
+    val w = jd + 0.5
+    val z = w.toInt
+    val f = w - z
+    val a =
+      if (z < 2299161) z
+      else {
+        val alpha = ((z - 1867216.25) / 36524.25).toInt
+        z + 1 + alpha - (alpha / 4.0).toInt
+      }
+    val b = a + 1524
+    val c = ((b - 122.1) / 365.25).toInt
+    val d = (365.25 * c).toInt
+    val e = ((b - d) / 30.6001).toInt
+    val month = e - (if (e < 13.5) 1 else 13)
+    val year = c - (if (month > 2.5) 4716 else 4715)
+    val dayFraction = b - d - (30.6001 * e).toInt + f
+    val day = dayFraction.toInt
+    val hours = 24 * (dayFraction - day)
+    val hour = hours.toInt
+    val minutes = 60 * (hours - hour)
+    val minute = minutes.toInt
+    val seconds = 60 * (minutes - minute)
+    val second = seconds.toInt
+    val millis = (1000 * (seconds - second)).toInt
+    LocalDateTimes.epochMillis(year, month, day, hour, minute, second, millis)
+  }
+
+  def millisToJulianDay(millis: Long): Double = millis / 86400000.0 + 2440587.5
 
   def sqliteException(db: Ptr[sqlite3], message: String) = SQLException(
     s"$message. Reason: ${fromCString(sqlite3_errmsg(db))}"
