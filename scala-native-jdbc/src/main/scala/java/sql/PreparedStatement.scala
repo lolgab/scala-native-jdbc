@@ -97,4 +97,6 @@ trait PreparedStatement extends Statement {
     * ResultSet object returned when this statement is executed.
     */
   def getMetaData(): ResultSetMetaData
+
+  def setNull(parameterIndex: Int, sqlType: Int, typeName: String): Unit
 }

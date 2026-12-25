@@ -16,6 +16,7 @@
 
 package com.github.lolgab.jdbc.sqlite
 
+import com.github.lolgab.jdbc.sqlite.internal.SQLiteOps.unsupported
 import java.sql.{Driver, DriverPropertyInfo, Connection}
 import scala.collection.mutable
 import java.{util => ju}
@@ -24,12 +25,12 @@ import java.util.logging.Logger
 class SQLiteDriver extends Driver {
   private val urlPrefix = "jdbc:sqlite:"
 
-  override def getParentLogger(): Logger = ???
+  override def getParentLogger(): Logger = unsupported()
 
   override def getPropertyInfo(
       url: String,
       info: ju.Properties
-  ): scala.Array[DriverPropertyInfo] = ???
+  ): scala.Array[DriverPropertyInfo] = unsupported()
 
   override def connect(url: String, info: ju.Properties): Connection = {
     // JDBC: null tells DriverManager to try the next driver.

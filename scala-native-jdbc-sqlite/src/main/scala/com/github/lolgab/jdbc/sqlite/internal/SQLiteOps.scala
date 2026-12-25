@@ -17,6 +17,7 @@
 package com.github.lolgab.jdbc.sqlite.internal
 
 import java.sql.SQLException
+import java.sql.SQLFeatureNotSupportedException
 
 import com.github.lolgab.jdbc.internal.LocalDateTimes
 
@@ -30,6 +31,18 @@ import structs.*
 import functions.*
 
 object SQLiteOps {
+
+  def unsupported(): Nothing =
+    throw SQLFeatureNotSupportedException("Not supported by the SQLite driver")
+
+  def checkFetchSize(rows: Int, maxRows: Int): Unit =
+    if (rows < 0 || (maxRows != 0 && rows > maxRows)) {
+      throw SQLException(s"Fetch size $rows out of bounds $maxRows")
+    }
+
+  def unwrap[T](self: AnyRef, iface: Class[T]): T =
+    if (iface.isInstance(self)) self.asInstanceOf[T]
+    else throw SQLException(s"Does not wrap ${iface.getName}")
   def createStatementHandle(db: Ptr[sqlite3], sql: String)(using
       Zone
   ): Ptr[sqlite3_stmt] = {

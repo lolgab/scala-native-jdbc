@@ -16,6 +16,7 @@
 
 package com.github.lolgab.jdbc.sqlite
 
+import com.github.lolgab.jdbc.sqlite.internal.SQLiteOps.unsupported
 import java.sql.*
 import com.github.lolgab.jdbc.sqlite.internal.SQLiteConfig
 import com.github.lolgab.jdbc.sqlite.internal.SQLiteOps
@@ -34,68 +35,94 @@ class SQLiteConnection(address: String, info: ju.Properties)
   override def createStruct(
       typeName: String,
       attributes: scala.Array[Object]
-  ): Struct = ???
+  ): Struct = unsupported()
 
-  override def setTypeMap(map: ju.Map[String, Class[?]]): Unit = ???
+  override def setTypeMap(map: ju.Map[String, Class[?]]): Unit = unsupported()
 
-  override def getClientInfo(name: String): String = ???
+  override def getClientInfo(name: String): String = unsupported()
 
-  override def getClientInfo(): ju.Properties = ???
+  override def getClientInfo(): ju.Properties = unsupported()
 
-  override def prepareCall(sql: String): CallableStatement = ???
+  override def prepareCall(sql: String): CallableStatement = unsupported()
 
   override def prepareCall(
       sql: String,
       resultSetType: Int,
       resultSetConcurrency: Int
-  ): CallableStatement = ???
+  ): CallableStatement = unsupported()
 
   override def prepareCall(
       sql: String,
       resultSetType: Int,
       resultSetConcurrency: Int,
       resultSetHoldability: Int
-  ): CallableStatement = ???
+  ): CallableStatement = unsupported()
 
-  override def createClob(): Clob = ???
+  override def createClob(): Clob = unsupported()
 
-  override def setHoldability(holdability: Int): Unit = ???
+  override def setHoldability(holdability: Int): Unit = {
+    checkClosed()
+    if (holdability != ResultSet.CLOSE_CURSORS_AT_COMMIT) {
+      throw SQLException("SQLite only supports CLOSE_CURSORS_AT_COMMIT")
+    }
+  }
 
   override def createStatement(
       resultSetType: Int,
       resultSetConcurrency: Int
-  ): Statement = ???
+  ): Statement = createStatement(
+    resultSetType,
+    resultSetConcurrency,
+    ResultSet.CLOSE_CURSORS_AT_COMMIT
+  )
 
   override def createStatement(
       resultSetType: Int,
       resultSetConcurrency: Int,
       resultSetHoldability: Int
-  ): Statement = ???
+  ): Statement = {
+    checkCursor(resultSetType, resultSetConcurrency, resultSetHoldability)
+    createStatement()
+  }
 
-  override def getHoldability(): Int = ???
+  override def getHoldability(): Int = {
+    checkClosed()
+    ResultSet.CLOSE_CURSORS_AT_COMMIT
+  }
 
-  override def getNetworkTimeout(): Int = ???
+  override def getNetworkTimeout(): Int = unsupported()
 
-  override def clearWarnings(): Unit = ???
+  override def clearWarnings(): Unit = ()
 
-  override def createNClob(): NClob = ???
+  override def createNClob(): NClob = unsupported()
 
-  override def setClientInfo(name: String, value: String): Unit = ???
+  override def setClientInfo(name: String, value: String): Unit = unsupported()
 
-  override def setClientInfo(properties: ju.Properties): Unit = ???
+  override def setClientInfo(properties: ju.Properties): Unit = unsupported()
 
-  override def abort(executor: Executor): Unit = ???
+  override def abort(executor: Executor): Unit = unsupported()
 
-  override def getCatalog(): String = ???
+  override def getCatalog(): String = {
+    checkClosed()
+    null
+  }
 
   override def createArrayOf(
       typeName: String,
       elements: scala.Array[Object]
-  ): Array = ???
+  ): Array = unsupported()
 
-  override def getTypeMap(): ju.Map[String, Class[?]] = ???
+  override def getTypeMap(): ju.Map[String, Class[?]] = unsupported()
 
-  override def rollback(savepoint: Savepoint): Unit = ???
+  override def rollback(savepoint: Savepoint): Unit = {
+    checkClosed()
+    if (autoCommit) {
+      throw SQLException("Cannot roll back to a savepoint in auto-commit mode")
+    }
+    executeSimpleStatement(
+      s"ROLLBACK TO SAVEPOINT ${savepoint.getSavepointName}"
+    )
+  }
 
   override def isValid(timeout: Int): Boolean = {
     if (timeout < 0) throw SQLException(s"Invalid timeout: $timeout")
@@ -107,39 +134,56 @@ class SQLiteConnection(address: String, info: ju.Properties)
     }
   }
 
-  override def setReadOnly(readOnly: Boolean): Unit = ???
+  override def setReadOnly(readOnly: Boolean): Unit = {
+    if (readOnly != isReadOnly()) {
+      throw SQLException(
+        "Cannot change the read-only flag of an open connection; use open_mode"
+      )
+    }
+  }
 
-  override def nativeSQL(sql: String): String = ???
+  override def nativeSQL(sql: String): String = sql
 
-  override def setCatalog(catalog: String): Unit = ???
+  override def setCatalog(catalog: String): Unit = checkClosed()
 
-  override def getMetaData(): DatabaseMetaData = ???
+  override def getMetaData(): DatabaseMetaData = unsupported()
 
-  override def getSchema(): String = ???
+  override def getSchema(): String = {
+    checkClosed()
+    null
+  }
 
-  override def createSQLXML(): SQLXML = ???
+  override def createSQLXML(): SQLXML = unsupported()
 
-  override def createBlob(): Blob = ???
+  override def createBlob(): Blob = unsupported()
 
-  override def getWarnings(): SQLWarning = ???
+  override def getWarnings(): SQLWarning = null
 
   override def setNetworkTimeout(executor: Executor, milliseconds: Int): Unit =
-    ???
+    unsupported()
 
-  override def setSchema(schema: String): Unit = ???
+  override def setSchema(schema: String): Unit = checkClosed()
 
   override def prepareStatement(
       sql: String,
       resultSetType: Int,
       resultSetConcurrency: Int
-  ): PreparedStatement = ???
+  ): PreparedStatement = prepareStatement(
+    sql,
+    resultSetType,
+    resultSetConcurrency,
+    ResultSet.CLOSE_CURSORS_AT_COMMIT
+  )
 
   override def prepareStatement(
       sql: String,
       resultSetType: Int,
       resultSetConcurrency: Int,
       resultSetHoldability: Int
-  ): PreparedStatement = ???
+  ): PreparedStatement = {
+    checkCursor(resultSetType, resultSetConcurrency, resultSetHoldability)
+    prepareStatement(sql)
+  }
 
   override def prepareStatement(
       sql: String,
@@ -157,18 +201,21 @@ class SQLiteConnection(address: String, info: ju.Properties)
   override def prepareStatement(
       sql: String,
       columnIndexes: scala.Array[Int]
-  ): PreparedStatement = ???
+  ): PreparedStatement = prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)
 
   override def prepareStatement(
       sql: String,
       columnNames: scala.Array[String]
-  ): PreparedStatement = ???
+  ): PreparedStatement = prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)
 
-  override def isReadOnly(): Boolean = ???
+  override def isReadOnly(): Boolean = {
+    checkClosed()
+    (config.openFlags & SQLITE_OPEN_READONLY) != 0
+  }
 
-  override def unwrap[T](iface: Class[T]): T = ???
+  override def unwrap[T](iface: Class[T]): T = SQLiteOps.unwrap(this, iface)
 
-  override def isWrapperFor(iface: Class[?]): Boolean = ???
+  override def isWrapperFor(iface: Class[?]): Boolean = iface.isInstance(this)
 
   private[sqlite] val config = SQLiteConfig(address, info)
   private var db: Ptr[sqlite3] = null
@@ -330,6 +377,23 @@ class SQLiteConnection(address: String, info: ju.Properties)
     checkClosed()
     if (level != Connection.TRANSACTION_SERIALIZABLE) {
       throw SQLException("SQLite only supports TRANSACTION_SERIALIZABLE")
+    }
+  }
+
+  private def checkCursor(
+      resultSetType: Int,
+      resultSetConcurrency: Int,
+      resultSetHoldability: Int
+  ): Unit = {
+    checkClosed()
+    if (resultSetType != ResultSet.TYPE_FORWARD_ONLY) {
+      throw SQLException("SQLite only supports TYPE_FORWARD_ONLY result sets")
+    }
+    if (resultSetConcurrency != ResultSet.CONCUR_READ_ONLY) {
+      throw SQLException("SQLite only supports CONCUR_READ_ONLY result sets")
+    }
+    if (resultSetHoldability != ResultSet.CLOSE_CURSORS_AT_COMMIT) {
+      throw SQLException("SQLite only supports CLOSE_CURSORS_AT_COMMIT")
     }
   }
 

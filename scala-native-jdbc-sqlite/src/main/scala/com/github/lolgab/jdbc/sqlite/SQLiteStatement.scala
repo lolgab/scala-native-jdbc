@@ -16,7 +16,14 @@
 
 package com.github.lolgab.jdbc.sqlite
 
-import java.sql.{BatchUpdateException, Statement, ResultSet, SQLException}
+import com.github.lolgab.jdbc.sqlite.internal.SQLiteOps.unsupported
+import java.sql.{
+  BatchUpdateException,
+  ResultSet,
+  SQLException,
+  SQLFeatureNotSupportedException,
+  Statement
+}
 import com.github.lolgab.jdbc.sqlite.internal.*
 import com.github.lolgab.jdbc.sqlite.internal.constants.*
 import com.github.lolgab.jdbc.sqlite.internal.structs.*
@@ -35,43 +42,80 @@ class SQLiteStatement(
   private var generatedKeysStatement: Statement = null
   private var generatedKeysResultSet: ResultSet = null
 
-  override def execute(sql: String, columnIndexes: Array[Int]): Boolean = ???
+  override def execute(sql: String, columnIndexes: Array[Int]): Boolean =
+    unsupported()
 
-  override def execute(sql: String, columnNames: Array[String]): Boolean = ???
+  override def execute(sql: String, columnNames: Array[String]): Boolean =
+    unsupported()
 
-  override def getFetchDirection(): Int = ???
+  override def getFetchDirection(): Int = {
+    checkClosed()
+    ResultSet.FETCH_FORWARD
+  }
 
-  override def getMoreResults(current: Int): Boolean = ???
+  override def getMoreResults(current: Int): Boolean = {
+    checkClosed()
+    if (
+      current == Statement.KEEP_CURRENT_RESULT ||
+      current == Statement.CLOSE_ALL_RESULTS
+    ) {
+      throw SQLFeatureNotSupportedException(
+        "Only CLOSE_CURRENT_RESULT is supported"
+      )
+    }
+    getMoreResults()
+  }
 
-  override def setFetchDirection(direction: Int): Unit = ???
+  override def setFetchDirection(direction: Int): Unit = {
+    checkClosed()
+    direction match {
+      case ResultSet.FETCH_FORWARD | ResultSet.FETCH_REVERSE |
+          ResultSet.FETCH_UNKNOWN =>
+      case _ => throw SQLException(s"Unknown fetch direction: $direction")
+    }
+  }
 
-  override def clearWarnings(): Unit = ???
+  override def clearWarnings(): Unit = ()
 
-  override def executeUpdate(sql: String, columnIndexes: Array[Int]): Int = ???
+  override def executeUpdate(sql: String, columnIndexes: Array[Int]): Int =
+    unsupported()
 
-  override def executeUpdate(sql: String, columnNames: Array[String]): Int = ???
+  override def executeUpdate(sql: String, columnNames: Array[String]): Int =
+    unsupported()
 
-  override def getFetchSize(): Int = ???
+  override def getFetchSize(): Int = {
+    checkClosed()
+    fetchSize
+  }
 
-  override def setFetchSize(rows: Int): Unit = ???
+  override def setFetchSize(rows: Int): Unit = {
+    checkClosed()
+    SQLiteOps.checkFetchSize(rows, maxRows)
+    fetchSize = rows
+  }
 
-  override def getResultSetConcurrency(): Int = ???
+  override def getResultSetConcurrency(): Int = ResultSet.CONCUR_READ_ONLY
 
-  override def getResultSetType(): Int = ???
+  override def getResultSetType(): Int = ResultSet.TYPE_FORWARD_ONLY
 
-  override def isPoolable(): Boolean = ???
+  override def isPoolable(): Boolean = false
 
-  override def closeOnCompletion(): Unit = ???
+  override def closeOnCompletion(): Unit = {
+    checkClosed()
+    closesOnCompletion = true
+  }
 
-  override def setEscapeProcessing(enable: Boolean): Unit = ???
+  override def setEscapeProcessing(enable: Boolean): Unit = ()
 
-  override def setMaxFieldSize(max: Int): Unit = ???
+  override def setMaxFieldSize(max: Int): Unit =
+    if (max < 0) throw SQLException(s"Invalid max field size: $max")
 
-  override def getMaxFieldSize(): Int = ???
+  override def getMaxFieldSize(): Int = 0
 
   override def getConnection(): Connection = connection
 
-  override def getResultSetHoldability(): Int = ???
+  override def getResultSetHoldability(): Int =
+    ResultSet.CLOSE_CURSORS_AT_COMMIT
 
   def clearGeneratedKeys(): Unit = {
     if (generatedKeysResultSet != null && !generatedKeysResultSet.isClosed()) {
@@ -102,23 +146,28 @@ class SQLiteStatement(
     generatedKeysResultSet
   }
 
-  override def setCursorName(name: String): Unit = ???
+  override def setCursorName(name: String): Unit = ()
 
-  override def getWarnings(): SQLWarning = ???
+  override def getWarnings(): SQLWarning = null
 
-  override def isCloseOnCompletion(): Boolean = ???
+  override def isCloseOnCompletion(): Boolean = {
+    checkClosed()
+    closesOnCompletion
+  }
 
-  override def setPoolable(poolable: Boolean): Unit = ???
+  override def setPoolable(poolable: Boolean): Unit = checkClosed()
 
-  override def unwrap[T](iface: Class[T]): T = ???
+  override def unwrap[T](iface: Class[T]): T = SQLiteOps.unwrap(this, iface)
 
-  override def isWrapperFor(iface: Class[?]): Boolean = ???
+  override def isWrapperFor(iface: Class[?]): Boolean = iface.isInstance(this)
 
   protected var currentResultSet: SQLiteResultSet = null
   protected var updateCount = -1
   private var queryHandle: Ptr[sqlite3_stmt] = null
   private var closed = false
   private var maxRows = 0
+  private var fetchSize = 0
+  private[sqlite] var closesOnCompletion = false
   private var queryTimeout = 0
   private val batch = ArrayBuffer.empty[String]
 
@@ -276,10 +325,10 @@ class SQLiteStatement(
 
   override def close(): Unit = {
     if (!isClosed()) {
+      closed = true
       closeCurrentResultSet()
       finalizeQueryHandle()
       clearGeneratedKeys()
-      closed = true
     }
   }
 
@@ -321,6 +370,10 @@ class SQLiteStatement(
 
   private[sqlite] def sqliteConnection: SQLiteConnection = connection
 
+  private[sqlite] def maxRowsLimit: Int = maxRows
+
+  private[sqlite] def fetchSizeHint: Int = fetchSize
+
   protected def checkClosed(): Unit = {
     if (isClosed()) {
       throw SQLException("Statement is closed")
@@ -329,7 +382,7 @@ class SQLiteStatement(
 
   protected def closeCurrentResultSet(): Unit = {
     if (currentResultSet != null) {
-      currentResultSet.close()
+      currentResultSet.release()
       currentResultSet = null
     }
   }

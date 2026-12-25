@@ -19,7 +19,7 @@ package java.sql
 /** An object that can be used to get information about the types and properties
   * of the columns in a ResultSet object.
   */
-trait ResultSetMetaData {
+trait ResultSetMetaData extends Wrapper {
   def getColumnCount(): Int
   def isAutoIncrement(column: Int): Boolean
   def isCaseSensitive(column: Int): Boolean
