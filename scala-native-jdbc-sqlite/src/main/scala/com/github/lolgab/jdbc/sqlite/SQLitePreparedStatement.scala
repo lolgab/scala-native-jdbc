@@ -18,6 +18,7 @@ package com.github.lolgab.jdbc.sqlite
 
 import com.github.lolgab.jdbc.sqlite.internal.SQLiteOps.unsupported
 import com.github.lolgab.jdbc.sqlite.internal.SQLiteOps
+import com.github.lolgab.jdbc.sqlite.internal.Streams
 import com.github.lolgab.jdbc.sqlite.internal.constants.*
 import com.github.lolgab.jdbc.sqlite.internal.structs.*
 import com.github.lolgab.jdbc.sqlite.internal.functions.*
@@ -50,7 +51,10 @@ class SQLitePreparedStatement(
     new scala.Array[AnyRef](sqlite3_bind_parameter_count(stmt))
   private val batchRows = ArrayBuffer.empty[scala.Array[AnyRef]]
 
-  def getParameterMetaData(): ParameterMetaData = unsupported()
+  def getParameterMetaData(): ParameterMetaData = {
+    checkClosed()
+    SQLiteParameterMetaData(params, () => checkClosed())
+  }
 
   def setSQLXML(parameterIndex: Int, xmlObject: SQLXML): Unit = unsupported()
 
@@ -60,12 +64,13 @@ class SQLitePreparedStatement(
     noCalendar()
 
   def setBinaryStream(parameterIndex: Int, x: InputStream, length: Int): Unit =
-    unsupported()
+    setBytes(parameterIndex, Streams.readBytes(x, length))
 
   def setBinaryStream(parameterIndex: Int, x: InputStream, length: Long): Unit =
-    unsupported()
+    setBinaryStream(parameterIndex, x, Streams.intLength(length))
 
-  def setBinaryStream(parameterIndex: Int, x: InputStream): Unit = unsupported()
+  def setBinaryStream(parameterIndex: Int, x: InputStream): Unit =
+    setBytes(parameterIndex, Streams.readAll(x))
 
   def setBlob(parameterIndex: Int, x: Blob): Unit = unsupported()
 
@@ -73,10 +78,10 @@ class SQLitePreparedStatement(
       parameterIndex: Int,
       inputStream: InputStream,
       length: Long
-  ): Unit = unsupported()
+  ): Unit = setBinaryStream(parameterIndex, inputStream, length)
 
   def setBlob(parameterIndex: Int, inputStream: InputStream): Unit =
-    unsupported()
+    setBinaryStream(parameterIndex, inputStream)
 
   def setNClob(parameterIndex: Int, value: NClob): Unit = unsupported()
 
@@ -96,9 +101,10 @@ class SQLitePreparedStatement(
   def setClob(parameterIndex: Int, x: Clob): Unit = unsupported()
 
   def setClob(parameterIndex: Int, reader: Reader, length: Long): Unit =
-    unsupported()
+    setCharacterStream(parameterIndex, reader, length)
 
-  def setClob(parameterIndex: Int, reader: Reader): Unit = unsupported()
+  def setClob(parameterIndex: Int, reader: Reader): Unit =
+    setCharacterStream(parameterIndex, reader)
 
   def setNString(parameterIndex: Int, value: String): Unit = unsupported()
 
@@ -117,16 +123,17 @@ class SQLitePreparedStatement(
       parameterIndex: Int,
       reader: Reader,
       length: Int
-  ): Unit = unsupported()
+  ): Unit = setString(parameterIndex, Streams.readChars(reader, length))
 
   def setCharacterStream(
       parameterIndex: Int,
       reader: Reader,
       length: Long
-  ): Unit = unsupported()
+  ): Unit =
+    setCharacterStream(parameterIndex, reader, Streams.intLength(length))
 
   def setCharacterStream(parameterIndex: Int, reader: Reader): Unit =
-    unsupported()
+    setCharacterStream(parameterIndex, reader, Int.MaxValue)
 
   def setTimestamp(parameterIndex: Int, x: Timestamp): Unit =
     bindDate(parameterIndex, x)
@@ -147,15 +154,16 @@ class SQLitePreparedStatement(
   def setURL(parameterIndex: Int, x: URL): Unit = unsupported()
 
   def setUnicodeStream(parameterIndex: Int, x: InputStream, length: Int): Unit =
-    unsupported()
+    setString(parameterIndex, Streams.utf8(Streams.readBytes(x, length)))
 
   def setAsciiStream(parameterIndex: Int, x: InputStream, length: Int): Unit =
-    unsupported()
+    setUnicodeStream(parameterIndex, x, length)
 
   def setAsciiStream(parameterIndex: Int, x: InputStream, length: Long): Unit =
-    unsupported()
+    setUnicodeStream(parameterIndex, x, Streams.intLength(length))
 
-  def setAsciiStream(parameterIndex: Int, x: InputStream): Unit = unsupported()
+  def setAsciiStream(parameterIndex: Int, x: InputStream): Unit =
+    setString(parameterIndex, Streams.utf8(Streams.readAll(x)))
 
   def setObject(parameterIndex: Int, x: Object, targetSqlType: Int): Unit =
     setObject(parameterIndex, x)
@@ -202,11 +210,11 @@ class SQLitePreparedStatement(
         sqlite3_reset(stmt)
         val row = batchRows(i)
         for (j <- row.indices) bindValue(j + 1, row(j))
-        val result = sqlite3_step(stmt)
+        val result = withQueryTimeout(sqlite3_step(stmt))
         if (result != SQLITE_DONE) {
           val cause =
             if (result == SQLITE_ROW) null
-            else SQLiteOps.sqliteException(db, "Failed to execute batch")
+            else SQLiteOps.sqliteException(db)
           val message =
             if (cause == null) "query returns results" else cause.getMessage
           throw BatchUpdateException(
@@ -232,10 +240,7 @@ class SQLitePreparedStatement(
     value match {
       case null =>
         if (sqlite3_bind_null(stmt, parameterIndex) != SQLITE_OK) {
-          throw SQLiteOps.sqliteException(
-            db,
-            s"Failed to bind null to parameter $parameterIndex"
-          )
+          throw SQLiteOps.sqliteException(db)
         }
       case v: String => SQLiteOps.bindString(db, stmt, parameterIndex, v)
       case v: java.lang.Integer =>
@@ -277,11 +282,11 @@ class SQLitePreparedStatement(
     sqlite3_reset(stmt)
     updateCount = -1
 
-    val result = sqlite3_step(stmt)
+    val result = withQueryTimeout(sqlite3_step(stmt))
     if (result != SQLITE_DONE) {
       val e =
         if (result == SQLITE_ROW) SQLException("Query returns results")
-        else SQLiteOps.sqliteException(db, "Failed to execute update")
+        else SQLiteOps.sqliteException(db)
       sqlite3_reset(stmt)
       throw e
     }
@@ -338,7 +343,7 @@ class SQLitePreparedStatement(
     beforeBind()
     val result = sqlite3_clear_bindings(stmt)
     if (result != SQLITE_OK) {
-      throw SQLiteOps.sqliteException(db, "Failed to clear parameters")
+      throw SQLiteOps.sqliteException(db)
     }
     ju.Arrays.fill(params, null)
   }

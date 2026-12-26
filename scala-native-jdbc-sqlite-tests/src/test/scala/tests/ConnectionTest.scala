@@ -41,4 +41,20 @@ class ConnectionTest extends munit.FunSuite {
       assert(p.executeQuery().getStatement() eq p)
     } finally c.close()
   }
+
+  test("type map, client info and network timeout") {
+    val c = DriverManager.getConnection("jdbc:sqlite::memory:")
+    try {
+      assert(c.getTypeMap().isEmpty())
+      val map = new java.util.HashMap[String, Class[?]]()
+      c.setTypeMap(map)
+      assert(c.getTypeMap() eq map)
+      c.setClientInfo("ApplicationName", "test")
+      c.setClientInfo(new java.util.Properties())
+      assertEquals(c.getClientInfo("ApplicationName"), null)
+      assertEquals(c.getClientInfo(), null)
+      c.setNetworkTimeout(null, 1000)
+      assertEquals(c.getNetworkTimeout(), 0)
+    } finally c.close()
+  }
 }

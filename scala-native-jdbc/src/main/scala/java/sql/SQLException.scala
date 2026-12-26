@@ -32,6 +32,9 @@ class SQLException(
 
   def this(message: String) = this(message, null, 0, null)
 
+  def this(message: String, sqlState: String, vendorCode: Int) =
+    this(message, sqlState, vendorCode, null)
+
   def this(message: String, cause: Throwable) = this(message, null, 0, cause)
 
   /** Retrieves the SQLState for this SQLException object.

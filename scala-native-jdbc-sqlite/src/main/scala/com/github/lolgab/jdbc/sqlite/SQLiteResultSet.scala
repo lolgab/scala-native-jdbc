@@ -24,7 +24,8 @@ import com.github.lolgab.jdbc.sqlite.internal.structs.*
 import com.github.lolgab.jdbc.sqlite.internal.functions.*
 import com.github.lolgab.jdbc.SimpleResultSet
 import scala.scalanative.unsafe.*
-import java.io.InputStream
+import java.io.{ByteArrayInputStream, InputStream, StringReader}
+import java.nio.charset.StandardCharsets
 import java.{util => ju}
 import java.io.Reader
 import java.net.URL
@@ -52,9 +53,14 @@ class SQLiteResultSet(
 
   override def updateFloat(columnLabel: String, x: Float): Unit = unsupported()
 
-  override def getAsciiStream(columnIndex: Int): InputStream = unsupported()
+  override def getAsciiStream(columnIndex: Int): InputStream = {
+    val text = getString(columnIndex)
+    if (text == null) null
+    else ByteArrayInputStream(text.getBytes(StandardCharsets.US_ASCII))
+  }
 
-  override def getAsciiStream(columnLabel: String): InputStream = unsupported()
+  override def getAsciiStream(columnLabel: String): InputStream =
+    getAsciiStream(findColumn(columnLabel))
 
   override def updateBytes(columnIndex: Int, x: scala.Array[Byte]): Unit =
     unsupported()
@@ -166,9 +172,11 @@ class SQLiteResultSet(
       reader: Reader
   ): Unit = unsupported()
 
-  override def getNCharacterStream(columnIndex: Int): Reader = unsupported()
+  override def getNCharacterStream(columnIndex: Int): Reader =
+    getCharacterStream(columnIndex)
 
-  override def getNCharacterStream(columnLabel: String): Reader = unsupported()
+  override def getNCharacterStream(columnLabel: String): Reader =
+    getCharacterStream(findColumn(columnLabel))
 
   override def setFetchDirection(direction: Int): Unit = {
     checkClosed()
@@ -371,9 +379,13 @@ class SQLiteResultSet(
 
   override def rowInserted(): Boolean = unsupported()
 
-  override def getCharacterStream(columnIndex: Int): Reader = unsupported()
+  override def getCharacterStream(columnIndex: Int): Reader = {
+    val text = getString(columnIndex)
+    if (text == null) null else StringReader(text)
+  }
 
-  override def getCharacterStream(columnLabel: String): Reader = unsupported()
+  override def getCharacterStream(columnLabel: String): Reader =
+    getCharacterStream(findColumn(columnLabel))
 
   override def getConcurrency(): Int = ResultSet.CONCUR_READ_ONLY
 
@@ -457,9 +469,13 @@ class SQLiteResultSet(
 
   override def getURL(columnLabel: String): URL = unsupported()
 
-  override def getBinaryStream(columnIndex: Int): InputStream = unsupported()
+  override def getBinaryStream(columnIndex: Int): InputStream = {
+    val bytes = getBytes(columnIndex)
+    if (bytes == null) null else ByteArrayInputStream(bytes)
+  }
 
-  override def getBinaryStream(columnLabel: String): InputStream = unsupported()
+  override def getBinaryStream(columnLabel: String): InputStream =
+    getBinaryStream(findColumn(columnLabel))
 
   override def updateNClob(columnIndex: Int, nClob: NClob): Unit = unsupported()
 
@@ -509,9 +525,13 @@ class SQLiteResultSet(
 
   override def getNClob(columnLabel: String): NClob = unsupported()
 
-  override def getClob(columnIndex: Int): Clob = unsupported()
+  override def getClob(columnIndex: Int): Clob = {
+    val text = getString(columnIndex)
+    if (text == null) null else SQLiteClob(text)
+  }
 
-  override def getClob(columnLabel: String): Clob = unsupported()
+  override def getClob(columnLabel: String): Clob =
+    getClob(findColumn(columnLabel))
 
   override def getRef(columnIndex: Int): Ref = unsupported()
 
@@ -572,10 +592,11 @@ class SQLiteResultSet(
     }
   }
 
-  override def getUnicodeStream(columnIndex: Int): InputStream = unsupported()
+  override def getUnicodeStream(columnIndex: Int): InputStream =
+    getAsciiStream(columnIndex)
 
   override def getUnicodeStream(columnLabel: String): InputStream =
-    unsupported()
+    getAsciiStream(findColumn(columnLabel))
 
   override def refreshRow(): Unit = unsupported()
 
@@ -604,12 +625,12 @@ class SQLiteResultSet(
     }
 
     val result =
-      if (pendingStep == SQLiteResultSet.NotStepped) sqlite3_step(stmt)
-      else {
+      if (pendingStep != SQLiteResultSet.NotStepped) {
         val step = pendingStep
         pendingStep = SQLiteResultSet.NotStepped
         step
-      }
+      } else if (_row == 0) statement.withQueryTimeout(sqlite3_step(stmt))
+      else sqlite3_step(stmt)
     result match {
       case SQLITE_ROW =>
         _isBeforeFirst = false
@@ -622,7 +643,7 @@ class SQLiteResultSet(
         sqlite3_reset(stmt)
         false
       case _ =>
-        throw SQLiteOps.sqliteException(db, "Error while moving to next row")
+        throw SQLiteOps.sqliteException(db)
     }
   }
 

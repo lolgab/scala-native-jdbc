@@ -111,6 +111,19 @@ trait ResultSet extends Wrapper with AutoCloseable {
   def getCursorName(): String
   def getWarnings(): SQLWarning
   def clearWarnings(): Unit
+
+  def getBinaryStream(columnIndex: Int): java.io.InputStream
+  def getBinaryStream(columnLabel: String): java.io.InputStream
+  def getAsciiStream(columnIndex: Int): java.io.InputStream
+  def getAsciiStream(columnLabel: String): java.io.InputStream
+  def getUnicodeStream(columnIndex: Int): java.io.InputStream
+  def getUnicodeStream(columnLabel: String): java.io.InputStream
+  def getCharacterStream(columnIndex: Int): java.io.Reader
+  def getCharacterStream(columnLabel: String): java.io.Reader
+  def getNCharacterStream(columnIndex: Int): java.io.Reader
+  def getNCharacterStream(columnLabel: String): java.io.Reader
+  def getClob(columnIndex: Int): Clob
+  def getClob(columnLabel: String): Clob
 }
 
 object ResultSet {

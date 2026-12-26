@@ -120,6 +120,19 @@ trait Connection extends Wrapper with AutoCloseable {
   def nativeSQL(sql: String): String
   def getWarnings(): SQLWarning
   def clearWarnings(): Unit
+
+  def getTypeMap(): java.util.Map[String, Class[?]]
+  def setTypeMap(map: java.util.Map[String, Class[?]]): Unit
+  def getClientInfo(): java.util.Properties
+  def getClientInfo(name: String): String
+  def setClientInfo(properties: java.util.Properties): Unit
+  def setClientInfo(name: String, value: String): Unit
+  def abort(executor: java.util.concurrent.Executor): Unit
+  def setNetworkTimeout(
+      executor: java.util.concurrent.Executor,
+      milliseconds: Int
+  ): Unit
+  def getNetworkTimeout(): Int
 }
 
 object Connection {

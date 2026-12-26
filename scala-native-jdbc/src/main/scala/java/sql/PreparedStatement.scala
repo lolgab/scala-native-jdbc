@@ -99,4 +99,52 @@ trait PreparedStatement extends Statement {
   def getMetaData(): ResultSetMetaData
 
   def setNull(parameterIndex: Int, sqlType: Int, typeName: String): Unit
+
+  def getParameterMetaData(): ParameterMetaData
+  def setBinaryStream(parameterIndex: Int, x: java.io.InputStream): Unit
+  def setBinaryStream(
+      parameterIndex: Int,
+      x: java.io.InputStream,
+      length: Int
+  ): Unit
+  def setBinaryStream(
+      parameterIndex: Int,
+      x: java.io.InputStream,
+      length: Long
+  ): Unit
+  def setAsciiStream(parameterIndex: Int, x: java.io.InputStream): Unit
+  def setAsciiStream(
+      parameterIndex: Int,
+      x: java.io.InputStream,
+      length: Int
+  ): Unit
+  def setAsciiStream(
+      parameterIndex: Int,
+      x: java.io.InputStream,
+      length: Long
+  ): Unit
+  def setUnicodeStream(
+      parameterIndex: Int,
+      x: java.io.InputStream,
+      length: Int
+  ): Unit
+  def setCharacterStream(parameterIndex: Int, reader: java.io.Reader): Unit
+  def setCharacterStream(
+      parameterIndex: Int,
+      reader: java.io.Reader,
+      length: Int
+  ): Unit
+  def setCharacterStream(
+      parameterIndex: Int,
+      reader: java.io.Reader,
+      length: Long
+  ): Unit
+  def setClob(parameterIndex: Int, reader: java.io.Reader): Unit
+  def setClob(parameterIndex: Int, reader: java.io.Reader, length: Long): Unit
+  def setBlob(parameterIndex: Int, inputStream: java.io.InputStream): Unit
+  def setBlob(
+      parameterIndex: Int,
+      inputStream: java.io.InputStream,
+      length: Long
+  ): Unit
 }

@@ -18,6 +18,7 @@ package com.github.lolgab.jdbc.sqlite.internal
 
 import java.sql.SQLException
 import java.sql.SQLFeatureNotSupportedException
+import org.sqlite.{SQLiteErrorCode, SQLiteException}
 
 import com.github.lolgab.jdbc.internal.LocalDateTimes
 
@@ -50,7 +51,7 @@ object SQLiteOps {
     val result =
       sqlite3_prepare_v3(db, toCString(sql), -1, 0.toUInt, stmtPtr, null)
     if (result != SQLITE_OK) {
-      throw sqliteException(db, s"Failed to prepare statement: $sql")
+      throw sqliteException(db)
     }
     !stmtPtr
   }
@@ -71,7 +72,7 @@ object SQLiteOps {
     result match {
       case SQLITE_ROW  => true
       case SQLITE_DONE => false
-      case _ => throw sqliteException(db, s"Error executing statement: $result")
+      case _           => throw sqliteException(db)
     }
   }
 
@@ -184,7 +185,7 @@ object SQLiteOps {
 
   private def checkResult(db: Ptr[sqlite3], result: Int): Unit = {
     if (result != SQLITE_OK) {
-      throw sqliteException(db, s"SQLite operation failed with code: $result")
+      throw sqliteException(db)
     }
   }
 
@@ -219,7 +220,13 @@ object SQLiteOps {
 
   def millisToJulianDay(millis: Long): Double = millis / 86400000.0 + 2440587.5
 
-  def sqliteException(db: Ptr[sqlite3], message: String) = SQLException(
-    s"$message. Reason: ${fromCString(sqlite3_errmsg(db))}"
-  )
+  def sqliteException(db: Ptr[sqlite3]): SQLiteException = {
+    val errorCode = sqlite3_extended_errcode(db)
+    val code = SQLiteErrorCode.getErrorCode(errorCode)
+    val reason = fromCString(sqlite3_errmsg(db))
+    val message =
+      if (code == SQLiteErrorCode.UNKNOWN_ERROR) s"$code:$errorCode ($reason)"
+      else s"$code ($reason)"
+    SQLiteException(message, code)
+  }
 }

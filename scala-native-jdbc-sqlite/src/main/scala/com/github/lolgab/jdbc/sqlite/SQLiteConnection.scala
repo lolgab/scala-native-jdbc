@@ -37,11 +37,11 @@ class SQLiteConnection(address: String, info: ju.Properties)
       attributes: scala.Array[Object]
   ): Struct = unsupported()
 
-  override def setTypeMap(map: ju.Map[String, Class[?]]): Unit = unsupported()
+  override def setTypeMap(map: ju.Map[String, Class[?]]): Unit = typeMap = map
 
-  override def getClientInfo(name: String): String = unsupported()
+  override def getClientInfo(name: String): String = null
 
-  override def getClientInfo(): ju.Properties = unsupported()
+  override def getClientInfo(): ju.Properties = null
 
   override def prepareCall(sql: String): CallableStatement = unsupported()
 
@@ -90,17 +90,17 @@ class SQLiteConnection(address: String, info: ju.Properties)
     ResultSet.CLOSE_CURSORS_AT_COMMIT
   }
 
-  override def getNetworkTimeout(): Int = unsupported()
+  override def getNetworkTimeout(): Int = 0
 
   override def clearWarnings(): Unit = ()
 
   override def createNClob(): NClob = unsupported()
 
-  override def setClientInfo(name: String, value: String): Unit = unsupported()
+  override def setClientInfo(name: String, value: String): Unit = ()
 
-  override def setClientInfo(properties: ju.Properties): Unit = unsupported()
+  override def setClientInfo(properties: ju.Properties): Unit = ()
 
-  override def abort(executor: Executor): Unit = unsupported()
+  override def abort(executor: Executor): Unit = ()
 
   override def getCatalog(): String = {
     checkClosed()
@@ -112,7 +112,10 @@ class SQLiteConnection(address: String, info: ju.Properties)
       elements: scala.Array[Object]
   ): Array = unsupported()
 
-  override def getTypeMap(): ju.Map[String, Class[?]] = unsupported()
+  override def getTypeMap(): ju.Map[String, Class[?]] = {
+    if (typeMap == null) typeMap = ju.HashMap()
+    typeMap
+  }
 
   override def rollback(savepoint: Savepoint): Unit = {
     checkClosed()
@@ -160,7 +163,7 @@ class SQLiteConnection(address: String, info: ju.Properties)
   override def getWarnings(): SQLWarning = null
 
   override def setNetworkTimeout(executor: Executor, milliseconds: Int): Unit =
-    unsupported()
+    ()
 
   override def setSchema(schema: String): Unit = checkClosed()
 
@@ -218,6 +221,7 @@ class SQLiteConnection(address: String, info: ju.Properties)
   override def isWrapperFor(iface: Class[?]): Boolean = iface.isInstance(this)
 
   private[sqlite] val config = SQLiteConfig(address, info)
+  private var typeMap: ju.Map[String, Class[?]] = null
   private var db: Ptr[sqlite3] = null
   private var closed = false
   private var autoCommit = true
@@ -255,10 +259,9 @@ class SQLiteConnection(address: String, info: ju.Properties)
     }
     try {
       if (result != SQLITE_OK) {
-        val message = s"Failed to open database: ${config.filename}"
         throw (
-          if (db == null) SQLException(message)
-          else SQLiteOps.sqliteException(db, message)
+          if (db == null) SQLException("Out of memory")
+          else SQLiteOps.sqliteException(db)
         )
       }
       sqlite3_busy_timeout(db, config.busyTimeout)
@@ -408,10 +411,7 @@ class SQLiteConnection(address: String, info: ju.Properties)
       SQLiteOps.withStatement(db, sql) { stmt =>
         val result = sqlite3_step(stmt)
         if (result != SQLITE_DONE) {
-          throw SQLiteOps.sqliteException(
-            db,
-            s"Failed to execute statement: $sql"
-          )
+          throw SQLiteOps.sqliteException(db)
         }
       }
     }
@@ -424,7 +424,7 @@ class SQLiteConnection(address: String, info: ju.Properties)
         var result = sqlite3_step(stmt)
         while (result == SQLITE_ROW) result = sqlite3_step(stmt)
         if (result != SQLITE_DONE) {
-          throw SQLiteOps.sqliteException(db, s"Failed to execute: $sql")
+          throw SQLiteOps.sqliteException(db)
         }
       }
     }
