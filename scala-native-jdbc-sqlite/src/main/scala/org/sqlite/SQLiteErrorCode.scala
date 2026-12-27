@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Codes and messages from sqlite-jdbc's SQLiteErrorCode.java,
+// Copyright 2009 Taro L. Saito, Apache License 2.0.
+
 package org.sqlite
 
 enum SQLiteErrorCode(val code: Int, val message: String)

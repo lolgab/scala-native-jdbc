@@ -8,16 +8,25 @@ JDBC driver implementations for Scala Native
 
 Add the following dependency to your build:
 ```scala
-"com.github.lolgab" %%% "scala-native-jdbc-sqlite" % "0.0.3"
+"com.github.lolgab" %%% "scala-native-jdbc-sqlite" % "0.1.0"
 ```
 
-Then you can use a subset of the APIs that you available for `"org.xerial" % "sqlite-jdbc" % "3.43.0.0"`
+It behaves like `"org.xerial" % "sqlite-jdbc" % "3.51.3.0"`: the tests run
+against both. Connection settings come from the URL
+(`jdbc:sqlite:app.db?busy_timeout=1000&journal_mode=WAL`) or from
+`Properties`, with the same keys as sqlite-jdbc.
+
+Not supported yet:
+- `Connection.getMetaData` (`DatabaseMetaData`)
+- `Calendar` overloads, and `java.time` types in `getObject`: Scala Native
+  has neither
+- user-defined functions, hooks, backup and extension loading
 
 ### DuckDB
 
 Add the following dependency to your build:
 ```scala
-"com.github.lolgab" %%% "scala-native-jdbc-duckdb" % "0.0.3"
+"com.github.lolgab" %%% "scala-native-jdbc-duckdb" % "0.1.0"
 ```
 
 ## Published libraries
