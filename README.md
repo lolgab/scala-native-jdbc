@@ -11,10 +11,12 @@ Add the following dependency to your build:
 "com.github.lolgab" %%% "scala-native-jdbc-sqlite" % "0.1.0"
 ```
 
-It behaves like `"org.xerial" % "sqlite-jdbc" % "3.51.3.0"`: the tests run
-against both. Connection settings come from the URL
+Connection settings come from the URL
 (`jdbc:sqlite:app.db?busy_timeout=1000&journal_mode=WAL`) or from
-`Properties`, with the same keys as sqlite-jdbc.
+`Properties`: `busy_timeout`, `open_mode`, `shared_cache`,
+`transaction_mode`, `limit_*`, `date_class`, `date_precision`,
+`date_string_format`, and pragmas such as `journal_mode`, `foreign_keys`
+and `synchronous`.
 
 Not supported yet:
 - `Connection.getMetaData` (`DatabaseMetaData`)
