@@ -2,6 +2,8 @@
 
 JDBC driver implementations for Scala Native
 
+The libraries need Scala 3.9 or later.
+
 ## Implementations
 
 ### SQLite
