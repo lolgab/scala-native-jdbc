@@ -16,7 +16,8 @@
 
 package com.github.lolgab.jdbc.sqlite
 
-import java.sql.{Driver, DriverPropertyInfo, Connection, SQLException}
+import com.github.lolgab.jdbc.sqlite.internal.SQLiteOps.unsupported
+import java.sql.{Driver, DriverPropertyInfo, Connection}
 import scala.collection.mutable
 import java.{util => ju}
 import java.util.logging.Logger
@@ -24,20 +25,18 @@ import java.util.logging.Logger
 class SQLiteDriver extends Driver {
   private val urlPrefix = "jdbc:sqlite:"
 
-  override def getParentLogger(): Logger = ???
+  override def getParentLogger(): Logger = unsupported()
 
   override def getPropertyInfo(
       url: String,
       info: ju.Properties
-  ): scala.Array[DriverPropertyInfo] = ???
+  ): scala.Array[DriverPropertyInfo] = unsupported()
 
   override def connect(url: String, info: ju.Properties): Connection = {
-    if (!acceptsURL(url)) {
-      throw SQLException(s"Invalid SQLite URL: $url")
-    }
+    // JDBC: null tells DriverManager to try the next driver.
+    if (!acceptsURL(url)) return null
 
-    val filename = url.substring(urlPrefix.length)
-    SQLiteConnection(filename)
+    SQLiteConnection(url.substring(urlPrefix.length), info)
   }
 
   override def acceptsURL(url: String): Boolean = {

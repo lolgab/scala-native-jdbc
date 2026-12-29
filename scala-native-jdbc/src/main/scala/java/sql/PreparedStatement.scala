@@ -68,4 +68,83 @@ trait PreparedStatement extends Statement {
   /** Clears the current parameter values immediately.
     */
   def clearParameters(): Unit
+
+  /** Adds the current set of parameters to this object's batch of commands.
+    */
+  def addBatch(): Unit
+
+  def setShort(parameterIndex: Int, x: Short): Unit
+  def setByte(parameterIndex: Int, x: Byte): Unit
+  def setBigDecimal(parameterIndex: Int, x: java.math.BigDecimal): Unit
+  def setDate(parameterIndex: Int, x: Date): Unit
+  def setTime(parameterIndex: Int, x: Time): Unit
+  def setTimestamp(parameterIndex: Int, x: Timestamp): Unit
+  def setObject(parameterIndex: Int, x: Object): Unit
+  def setObject(parameterIndex: Int, x: Object, targetSqlType: Int): Unit
+  def setObject(
+      parameterIndex: Int,
+      x: Object,
+      targetSqlType: Int,
+      scaleOrLength: Int
+  ): Unit
+
+  /** Executes the SQL statement in this PreparedStatement object, which may be
+    * any kind of SQL statement.
+    */
+  def execute(): Boolean
+
+  /** Retrieves a ResultSetMetaData object that describes the columns of the
+    * ResultSet object returned when this statement is executed.
+    */
+  def getMetaData(): ResultSetMetaData
+
+  def setNull(parameterIndex: Int, sqlType: Int, typeName: String): Unit
+
+  def getParameterMetaData(): ParameterMetaData
+  def setBinaryStream(parameterIndex: Int, x: java.io.InputStream): Unit
+  def setBinaryStream(
+      parameterIndex: Int,
+      x: java.io.InputStream,
+      length: Int
+  ): Unit
+  def setBinaryStream(
+      parameterIndex: Int,
+      x: java.io.InputStream,
+      length: Long
+  ): Unit
+  def setAsciiStream(parameterIndex: Int, x: java.io.InputStream): Unit
+  def setAsciiStream(
+      parameterIndex: Int,
+      x: java.io.InputStream,
+      length: Int
+  ): Unit
+  def setAsciiStream(
+      parameterIndex: Int,
+      x: java.io.InputStream,
+      length: Long
+  ): Unit
+  def setUnicodeStream(
+      parameterIndex: Int,
+      x: java.io.InputStream,
+      length: Int
+  ): Unit
+  def setCharacterStream(parameterIndex: Int, reader: java.io.Reader): Unit
+  def setCharacterStream(
+      parameterIndex: Int,
+      reader: java.io.Reader,
+      length: Int
+  ): Unit
+  def setCharacterStream(
+      parameterIndex: Int,
+      reader: java.io.Reader,
+      length: Long
+  ): Unit
+  def setClob(parameterIndex: Int, reader: java.io.Reader): Unit
+  def setClob(parameterIndex: Int, reader: java.io.Reader, length: Long): Unit
+  def setBlob(parameterIndex: Int, inputStream: java.io.InputStream): Unit
+  def setBlob(
+      parameterIndex: Int,
+      inputStream: java.io.InputStream,
+      length: Long
+  ): Unit
 }

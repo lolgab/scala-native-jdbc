@@ -17,6 +17,10 @@
 package com.github.lolgab.jdbc.sqlite.internal
 
 import java.sql.SQLException
+import java.sql.SQLFeatureNotSupportedException
+import org.sqlite.{SQLiteErrorCode, SQLiteException}
+
+import com.github.lolgab.jdbc.internal.LocalDateTimes
 
 import scala.scalanative.libc.string.memcpy
 import scala.scalanative.unsafe.*
@@ -28,6 +32,18 @@ import structs.*
 import functions.*
 
 object SQLiteOps {
+
+  def unsupported(): Nothing =
+    throw SQLFeatureNotSupportedException("Not supported by the SQLite driver")
+
+  def checkFetchSize(rows: Int, maxRows: Int): Unit =
+    if (rows < 0 || (maxRows != 0 && rows > maxRows)) {
+      throw SQLException(s"Fetch size $rows out of bounds $maxRows")
+    }
+
+  def unwrap[T](self: AnyRef, iface: Class[T]): T =
+    if (iface.isInstance(self)) self.asInstanceOf[T]
+    else throw SQLException(s"Does not wrap ${iface.getName}")
   def createStatementHandle(db: Ptr[sqlite3], sql: String)(using
       Zone
   ): Ptr[sqlite3_stmt] = {
@@ -35,7 +51,7 @@ object SQLiteOps {
     val result =
       sqlite3_prepare_v3(db, toCString(sql), -1, 0.toUInt, stmtPtr, null)
     if (result != SQLITE_OK) {
-      throw sqliteException(db, s"Failed to prepare statement: $sql")
+      throw sqliteException(db)
     }
     !stmtPtr
   }
@@ -56,7 +72,7 @@ object SQLiteOps {
     result match {
       case SQLITE_ROW  => true
       case SQLITE_DONE => false
-      case _ => throw sqliteException(db, s"Error executing statement: $result")
+      case _           => throw sqliteException(db)
     }
   }
 
@@ -169,11 +185,48 @@ object SQLiteOps {
 
   private def checkResult(db: Ptr[sqlite3], result: Int): Unit = {
     if (result != SQLITE_OK) {
-      throw sqliteException(db, s"SQLite operation failed with code: $result")
+      throw sqliteException(db)
     }
   }
 
-  def sqliteException(db: Ptr[sqlite3], message: String) = SQLException(
-    s"$message. Reason: ${fromCString(sqlite3_errmsg(db))}"
-  )
+  /** Reads the Julian day as local time, not UTC. */
+  def julianDayToMillis(jd: Double): Long = {
+    val w = jd + 0.5
+    val z = w.toInt
+    val f = w - z
+    val a =
+      if (z < 2299161) z
+      else {
+        val alpha = ((z - 1867216.25) / 36524.25).toInt
+        z + 1 + alpha - (alpha / 4.0).toInt
+      }
+    val b = a + 1524
+    val c = ((b - 122.1) / 365.25).toInt
+    val d = (365.25 * c).toInt
+    val e = ((b - d) / 30.6001).toInt
+    val month = e - (if (e < 13.5) 1 else 13)
+    val year = c - (if (month > 2.5) 4716 else 4715)
+    val dayFraction = b - d - (30.6001 * e).toInt + f
+    val day = dayFraction.toInt
+    val hours = 24 * (dayFraction - day)
+    val hour = hours.toInt
+    val minutes = 60 * (hours - hour)
+    val minute = minutes.toInt
+    val seconds = 60 * (minutes - minute)
+    val second = seconds.toInt
+    val millis = (1000 * (seconds - second)).toInt
+    LocalDateTimes.epochMillis(year, month, day, hour, minute, second, millis)
+  }
+
+  def millisToJulianDay(millis: Long): Double = millis / 86400000.0 + 2440587.5
+
+  def sqliteException(db: Ptr[sqlite3]): SQLiteException = {
+    val errorCode = sqlite3_extended_errcode(db)
+    val code = SQLiteErrorCode.getErrorCode(errorCode)
+    val reason = fromCString(sqlite3_errmsg(db))
+    val message =
+      if (code == SQLiteErrorCode.UNKNOWN_ERROR) s"$code:$errorCode ($reason)"
+      else s"$code ($reason)"
+    SQLiteException(message, code)
+  }
 }
