@@ -17,6 +17,7 @@
 package java.sql
 
 import java.time.Instant
+import java.time.LocalDateTime
 import com.github.lolgab.jdbc.internal.LocalDateTimes
 import com.github.lolgab.jdbc.internal.LocalDateTimes.pad
 
@@ -65,6 +66,12 @@ class Timestamp(time: Long) extends java.util.Date(time) {
     case _             => compareTo(Timestamp(o.getTime()))
   }
 
+  def toLocalDateTime(): LocalDateTime =
+    LocalDateTimes.toLocal(getTime()).withNano(nanos)
+
+  override def toInstant(): Instant =
+    Instant.ofEpochSecond(Math.floorDiv(getTime(), 1000L), nanos)
+
   def before(ts: Timestamp): Boolean = compareTo(ts) < 0
 
   def after(ts: Timestamp): Boolean = compareTo(ts) > 0
@@ -73,7 +80,7 @@ class Timestamp(time: Long) extends java.util.Date(time) {
     * zeros in the fraction.
     */
   override def toString(): String = {
-    val f = LocalDateTimes.fields(getTime())
+    val t = toLocalDateTime()
     val fraction =
       if (nanos == 0) "0"
       else {
@@ -82,8 +89,8 @@ class Timestamp(time: Long) extends java.util.Date(time) {
         while (digits.charAt(end - 1) == '0') end -= 1
         digits.substring(0, end)
       }
-    s"${pad(f.year, 4)}-${pad(f.month, 2)}-${pad(f.day, 2)} " +
-      s"${pad(f.hour, 2)}:${pad(f.minute, 2)}:${pad(f.second, 2)}.$fraction"
+    s"${pad(t.getYear(), 4)}-${pad(t.getMonthValue(), 2)}-${pad(t.getDayOfMonth(), 2)} " +
+      s"${pad(t.getHour(), 2)}:${pad(t.getMinute(), 2)}:${pad(t.getSecond(), 2)}.$fraction"
   }
 
   private def millisOfSecond(time: Long): Int =
@@ -117,6 +124,12 @@ object Timestamp {
       throw IllegalArgumentException(
         "Timestamp format must be yyyy-mm-dd hh:mm:ss[.fffffffff]"
       )
+  }
+
+  def valueOf(dateTime: LocalDateTime): Timestamp = {
+    val timestamp = Timestamp(LocalDateTimes.toEpochMillis(dateTime))
+    timestamp.setNanos(dateTime.getNano())
+    timestamp
   }
 
   def from(instant: Instant): Timestamp = {

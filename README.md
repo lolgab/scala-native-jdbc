@@ -18,10 +18,12 @@ Connection settings come from the URL
 `date_string_format`, and pragmas such as `journal_mode`, `foreign_keys`
 and `synchronous`.
 
+`date_string_format` is a `DateTimeFormatter` pattern. Local time comes from
+the operating system, so `scala-java-time-tzdb` is not needed.
+
 Not supported yet:
 - `Connection.getMetaData` (`DatabaseMetaData`)
-- `Calendar` overloads, and `java.time` types in `getObject`: Scala Native
-  has neither
+- `Calendar` overloads
 - user-defined functions, hooks, backup and extension loading
 
 ### DuckDB

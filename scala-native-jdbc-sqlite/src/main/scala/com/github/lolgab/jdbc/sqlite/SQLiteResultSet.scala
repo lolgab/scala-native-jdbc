@@ -29,6 +29,10 @@ import java.nio.charset.StandardCharsets
 import java.{util => ju}
 import java.io.Reader
 import java.net.URL
+import java.time.DateTimeException
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 
 class SQLiteResultSet(
     statement: SQLiteStatement,
@@ -248,6 +252,21 @@ class SQLiteResultSet(
       else if (`type` == classOf[Date]) getDate(columnIndex)
       else if (`type` == classOf[Time]) getTime(columnIndex)
       else if (`type` == classOf[Timestamp]) getTimestamp(columnIndex)
+      else if (`type` == classOf[LocalDate])
+        orIso(columnIndex, LocalDate.parse) {
+          val date = getDate(columnIndex)
+          if (date == null) null else date.toLocalDate()
+        }
+      else if (`type` == classOf[LocalTime])
+        orIso(columnIndex, LocalTime.parse) {
+          val time = getTime(columnIndex)
+          if (time == null) null else time.toLocalTime()
+        }
+      else if (`type` == classOf[LocalDateTime])
+        orIso(columnIndex, LocalDateTime.parse) {
+          val timestamp = getTimestamp(columnIndex)
+          if (timestamp == null) null else timestamp.toLocalDateTime()
+        }
       else if (`type` == classOf[java.lang.Double])
         number(getDouble(columnIndex))
       else if (`type` == classOf[java.lang.Long]) number(getLong(columnIndex))
@@ -259,6 +278,17 @@ class SQLiteResultSet(
         )
     result.asInstanceOf[T]
   }
+
+  // ISO text such as "2024-01-15" or "10:20:30" may not match date_string_format.
+  private def orIso(columnIndex: Int, parse: CharSequence => AnyRef)(
+      value: => AnyRef
+  ): AnyRef =
+    try value
+    catch {
+      case e: SQLException =>
+        try parse(getString(columnIndex))
+        catch { case _: DateTimeException => throw e }
+    }
 
   override def updateSQLXML(columnIndex: Int, xmlObject: SQLXML): Unit =
     unsupported()
@@ -775,7 +805,7 @@ class SQLiteResultSet(
           val millis =
             try config.dateFormat.parse(text)
             catch {
-              case e: IllegalArgumentException => throw SQLException(error, e)
+              case e: DateTimeException => throw SQLException(error, e)
             }
           make(millis)
         }

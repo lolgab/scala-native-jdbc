@@ -16,14 +16,19 @@
 
 package java.sql
 
+import java.time.LocalDate
+import java.time.LocalTime
 import com.github.lolgab.jdbc.internal.LocalDateTimes
 import com.github.lolgab.jdbc.internal.LocalDateTimes.pad
 
 /** A time of day, in the local time zone. */
 class Time(time: Long) extends java.util.Date(time) {
+  def toLocalTime(): LocalTime =
+    LocalDateTimes.toLocal(getTime()).toLocalTime().withNano(0)
+
   override def toString(): String = {
-    val f = LocalDateTimes.fields(getTime())
-    s"${pad(f.hour, 2)}:${pad(f.minute, 2)}:${pad(f.second, 2)}"
+    val t = toLocalTime()
+    s"${pad(t.getHour(), 2)}:${pad(t.getMinute(), 2)}:${pad(t.getSecond(), 2)}"
   }
 }
 
@@ -46,4 +51,11 @@ object Time {
       )
     case _ => throw IllegalArgumentException()
   }
+
+  def valueOf(time: LocalTime): Time =
+    Time(
+      LocalDateTimes.toEpochMillis(
+        time.withNano(0).atDate(LocalDate.of(1970, 1, 1))
+      )
+    )
 }

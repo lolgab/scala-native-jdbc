@@ -16,14 +16,17 @@
 
 package java.sql
 
+import java.time.LocalDate
 import com.github.lolgab.jdbc.internal.LocalDateTimes
 import com.github.lolgab.jdbc.internal.LocalDateTimes.pad
 
 /** A date without time of day, in the local time zone. */
 class Date(date: Long) extends java.util.Date(date) {
+  def toLocalDate(): LocalDate = LocalDateTimes.toLocal(getTime()).toLocalDate()
+
   override def toString(): String = {
-    val f = LocalDateTimes.fields(getTime())
-    s"${pad(f.year, 4)}-${pad(f.month, 2)}-${pad(f.day, 2)}"
+    val d = toLocalDate()
+    s"${pad(d.getYear(), 4)}-${pad(d.getMonthValue(), 2)}-${pad(d.getDayOfMonth(), 2)}"
   }
 }
 
@@ -48,4 +51,7 @@ object Date {
       )
     case _ => throw IllegalArgumentException()
   }
+
+  def valueOf(date: LocalDate): Date =
+    Date(LocalDateTimes.toEpochMillis(date.atStartOfDay()))
 }

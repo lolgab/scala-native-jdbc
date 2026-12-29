@@ -16,39 +16,49 @@
 
 package com.github.lolgab.jdbc.internal
 
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import scala.scalanative.posix.time.*
 import scala.scalanative.posix.timeOps.*
 import scala.scalanative.unsafe.*
 
-/** Local time through libc: Scala Native has no TimeZone or Calendar. */
+/** Local time through libc, so no time zone database is needed. */
 object LocalDateTimes {
 
-  /** `month` is 1-12. */
-  final class Fields(
-      val year: Int,
-      val month: Int,
-      val day: Int,
-      val hour: Int,
-      val minute: Int,
-      val second: Int,
-      val millis: Int
-  )
-
-  def fields(epochMillis: Long): Fields = {
+  def toLocal(epochMillis: Long): LocalDateTime = {
     val time = stackalloc[time_t]()
     !time = Math.floorDiv(epochMillis, 1000L).toSize
     val tm = stackalloc[tm]()
     localtime_r(time, tm)
-    Fields(
+    LocalDateTime.of(
       tm.tm_year + 1900,
       tm.tm_mon + 1,
       tm.tm_mday,
       tm.tm_hour,
       tm.tm_min,
       tm.tm_sec,
-      Math.floorMod(epochMillis, 1000L).toInt
+      Math.floorMod(epochMillis, 1000L).toInt * 1000000
     )
   }
+
+  def toOffset(epochMillis: Long): OffsetDateTime = {
+    val local = toLocal(epochMillis)
+    val offsetSeconds =
+      local.toEpochSecond(ZoneOffset.UTC) - Math.floorDiv(epochMillis, 1000L)
+    local.atOffset(ZoneOffset.ofTotalSeconds(offsetSeconds.toInt))
+  }
+
+  def toEpochMillis(local: LocalDateTime): Long =
+    epochMillis(
+      local.getYear(),
+      local.getMonthValue(),
+      local.getDayOfMonth(),
+      local.getHour(),
+      local.getMinute(),
+      local.getSecond(),
+      local.getNano() / 1000000
+    )
 
   /** Out of range fields carry over. */
   def epochMillis(

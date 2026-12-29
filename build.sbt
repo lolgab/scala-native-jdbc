@@ -24,6 +24,7 @@ lazy val `scala-native-jdbc` = project
   .in(file("scala-native-jdbc"))
   .settings(
     name := "scala-native-jdbc",
+    libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % "2.7.0",
     Compile / packageBin / mappings ~= {
       _.filter { case (_, path) =>
         !path.endsWith(".class") || !path.endsWith(".tasty")
