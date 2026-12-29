@@ -5,9 +5,9 @@ val scalaVersions = Seq(scalaV)
 scalaVersion := scalaV
 
 ThisBuild / organization := "com.github.lolgab"
-ThisBuild / homepage := Some(url("https://github.com/lolgab/scala-native-jdbc"))
+ThisBuild / homepage := Some(uri("https://github.com/lolgab/scala-native-jdbc"))
 ThisBuild / licenses := List(
-  "Apache-2.0" -> url("http://www.apache.org/licenses/LICENSE-2.0")
+  "Apache-2.0" -> uri("http://www.apache.org/licenses/LICENSE-2.0")
 )
 ThisBuild / startYear := Some(2025)
 ThisBuild / organizationName := "Lorenzo Gabriele"
@@ -16,7 +16,7 @@ ThisBuild / developers := List(
     "lolgab",
     "Lorenzo Gabriele",
     "lorenzolespaul@gmail.com",
-    url("https://github.com/lolgab")
+    uri("https://github.com/lolgab")
   )
 )
 
@@ -61,7 +61,7 @@ lazy val `scala-native-jdbc-duckdb` = project
 
       // Download  to temp directory
       val tempHeader = tempDir / "duckdb.h"
-      sbt.io.Using.urlInputStream(new URL(url)) { inputStream =>
+      sbt.io.Using.urlInputStream(uri(url).toURL()) { inputStream =>
         IO.transfer(inputStream, targetDir / "duckdb.h")
       }
       Seq(targetDir / "duckdb.h")
